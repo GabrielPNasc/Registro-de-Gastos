@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#080808" />
+<title>cifra — criar conta</title>
+<style>
+  :root {
+    --bg:          #080808;
+    --surface:     #0E0E0E;
+    --surface-2:   #141414;
+    --line:        #222222;
+    --line-strong: #333333;
+
+    --text:        #F5F5F5;
+    --text-2:      #8A8A8A;
+    --text-3:      #5C5C5C;
+
+    --radius:      18px;
+    --radius-sm:   12px;
+
+    --chart-impulse: #FF6B4A;
+    --chart-income:  #3DDC97;
+
+    --ease: cubic-bezier(.16, 1, .3, 1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body { height: 100%; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Inter, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    overflow-x: hidden;
+  }
+
+  .glow {
+    position: fixed;
+    inset: -40% -20% auto -20%;
+    height: 90vh;
+    background:
+      radial-gradient(50% 50% at 50% 0%, rgba(255,255,255,.07), transparent 70%),
+      radial-gradient(40% 40% at 80% 20%, rgba(255,255,255,.03), transparent 70%);
+    filter: blur(10px);
+    pointer-events: none;
+    animation: breathe 9s ease-in-out infinite;
+  }
+
+  @keyframes breathe {
+    0%, 100% { opacity: .75; transform: translateY(0) scale(1); }
+    50%      { opacity: 1;   transform: translateY(1.5%) scale(1.04); }
+  }
+
+  .screen {
+    position: relative;
+    min-height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding:
+      max(24px, env(safe-area-inset-top))
+      max(20px, env(safe-area-inset-right))
+      max(24px, env(safe-area-inset-bottom))
+      max(20px, env(safe-area-inset-left));
+  }
+
+  .card {
+    width: 100%;
+    max-width: 400px;
+    background: linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,0) 40%), var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 32px 24px 28px;
+    box-shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 30px 80px -40px rgba(0,0,0,.9);
+    animation: cardIn .8s var(--ease) both;
+  }
+
+  @keyframes cardIn {
+    from { opacity: 0; transform: translateY(18px) scale(.985); filter: blur(6px); }
+    to   { opacity: 1; transform: translateY(0)    scale(1);    filter: blur(0); }
+  }
+
+  .brand { display: flex; flex-direction: column; gap: 10px; margin-bottom: 26px; }
+
+  .mark {
+    width: 40px; height: 40px;
+    display: grid; place-items: center;
+    border: 1px solid var(--line-strong);
+    border-radius: 12px;
+    background: var(--surface-2);
+    animation: markIn .9s var(--ease) both .1s;
+  }
+  .mark svg { width: 20px; height: 20px; fill: var(--text); }
+  .mark svg rect { transform-origin: bottom; animation: bars .9s var(--ease) both; }
+  .mark svg rect:nth-child(1) { animation-delay: .35s; }
+  .mark svg rect:nth-child(2) { animation-delay: .45s; }
+  .mark svg rect:nth-child(3) { animation-delay: .55s; }
+
+  @keyframes markIn { from { opacity: 0; transform: scale(.9) rotate(-4deg); } to { opacity: 1; transform: none; } }
+  @keyframes bars   { from { transform: scaleY(.1); opacity: .3; }            to { transform: scaleY(1); opacity: 1; } }
+
+  .wordmark {
+    font-size: 26px;
+    font-weight: 600;
+    letter-spacing: -.045em;
+    line-height: 1;
+  }
+  .wordmark span { color: var(--text-3); }
+
+  .tagline { font-size: 13.5px; color: var(--text-2); letter-spacing: -.01em; }
+
+  form { display: flex; flex-direction: column; gap: 14px; }
+
+  .field { display: flex; flex-direction: column; gap: 7px; }
+
+  .field label {
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: .02em;
+    color: var(--text-2);
+  }
+
+  .input-wrap { position: relative; display: flex; align-items: center; }
+
+  input {
+    width: 100%;
+    height: 52px;
+    padding: 0 16px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-size: 16px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color .2s ease, background .2s ease, box-shadow .2s ease;
+  }
+
+  input::placeholder { color: var(--text-3); }
+
+  input:focus {
+    border-color: var(--line-strong);
+    background: #171717;
+    box-shadow: 0 0 0 4px rgba(255,255,255,.04);
+  }
+
+  input:-webkit-autofill {
+    -webkit-text-fill-color: var(--text);
+    -webkit-box-shadow: 0 0 0 1000px var(--surface-2) inset;
+    caret-color: var(--text);
+  }
+
+  .toggle-pass {
+    position: absolute;
+    right: 6px;
+    width: 40px; height: 40px;
+    display: grid; place-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    color: var(--text-3);
+    cursor: pointer;
+    transition: color .2s ease, background .2s ease;
+  }
+  .toggle-pass:hover { color: var(--text); background: rgba(255,255,255,.04); }
+  .toggle-pass svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.6; }
+
+  .hint { font-size: 11.5px; color: var(--text-3); letter-spacing: .01em; }
+
+  a {
+    color: var(--text-2);
+    font-size: 13px;
+    text-decoration: none;
+    transition: color .2s ease;
+  }
+  a:hover { color: var(--text); }
+
+  .btn {
+    height: 52px;
+    width: 100%;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: var(--text);
+    color: #080808;
+    font-size: 15px;
+    font-weight: 600;
+    font-family: inherit;
+    letter-spacing: -.01em;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: transform .15s ease, background .2s ease, box-shadow .2s ease;
+    box-shadow: 0 10px 30px -12px rgba(255,255,255,.35);
+    margin-top: 6px;
+  }
+
+  .btn:hover  { background: #FFFFFF; box-shadow: 0 14px 40px -12px rgba(255,255,255,.45); }
+  .btn:active { transform: scale(.985); }
+
+  .btn::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 30%, rgba(0,0,0,.08) 50%, transparent 70%);
+    transform: translateX(-120%);
+    transition: transform .6s var(--ease);
+  }
+  .btn:hover::after { transform: translateX(120%); }
+
+  .status { min-height: 16px; margin-top: 2px; font-size: 13px; color: var(--text-2); }
+  .status.error { color: var(--chart-impulse); }
+  .status.ok { color: var(--chart-income); }
+
+  input.invalid {
+    border-color: var(--chart-impulse);
+    background-color: var(--surface-2);
+    color: var(--text);
+    -webkit-text-fill-color: var(--text);
+    box-shadow: 0 0 0 1000px var(--surface-2) inset, 0 0 0 4px rgba(255,107,74,.10);
+  }
+
+  .shake { animation: shake .4s ease; }
+
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-6px); }
+    40% { transform: translateX(6px); }
+    60% { transform: translateX(-4px); }
+    80% { transform: translateX(4px); }
+  }
+
+  .overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(0,0,0,.65);
+    backdrop-filter: blur(6px);
+  }
+
+  .overlay.show { display: flex; animation: fade .25s ease both; }
+
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+
+  .modal {
+    width: 100%;
+    max-width: 320px;
+    padding: 28px 24px;
+    text-align: center;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: 0 30px 80px -40px rgba(0,0,0,.9);
+    animation: pop .45s var(--ease) both;
+  }
+
+  @keyframes pop {
+    from { opacity: 0; transform: scale(.92) translateY(8px); }
+    to   { opacity: 1; transform: none; }
+  }
+
+  .modal .icon {
+    width: 48px;
+    height: 48px;
+    margin: 0 auto 14px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--line-strong);
+    border-radius: 50%;
+    background: var(--surface-2);
+  }
+
+  .modal .icon svg { width: 22px; height: 22px; stroke: var(--chart-income); fill: none; stroke-width: 2; }
+  .modal h2 { font-size: 17px; letter-spacing: -.02em; margin-bottom: 6px; }
+  .modal p { font-size: 13px; color: var(--text-2); }
+
+  .divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 22px 0 18px;
+    color: var(--text-3);
+    font-size: 11.5px;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+  .divider::before, .divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--line);
+  }
+
+  .foot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 13.5px;
+    color: var(--text-2);
+  }
+  .foot a { color: var(--text); font-weight: 500; }
+  .foot a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+  .secure {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    margin-top: 22px;
+    font-size: 11.5px;
+    color: var(--text-3);
+    letter-spacing: .01em;
+  }
+  .secure svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 1.5; }
+
+  .rise { animation: rise .7s var(--ease) both; }
+  .rise[data-d="1"] { animation-delay: .15s; }
+  .rise[data-d="2"] { animation-delay: .22s; }
+  .rise[data-d="3"] { animation-delay: .29s; }
+  .rise[data-d="4"] { animation-delay: .36s; }
+  .rise[data-d="5"] { animation-delay: .43s; }
+  .rise[data-d="6"] { animation-delay: .50s; }
+  .rise[data-d="7"] { animation-delay: .57s; }
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @media (min-width: 720px) {
+    .card { max-width: 420px; padding: 40px 32px 34px; }
+    .wordmark { font-size: 28px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .001ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+  <div class="glow" aria-hidden="true"></div>
+
+  <main class="screen">
+    <section class="card" aria-labelledby="titulo">
+
+      <header class="brand">
+        <div class="mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" role="img">
+            <rect x="3"  y="12" width="4" height="9"  rx="1.4"></rect>
+            <rect x="10" y="6"  width="4" height="15" rx="1.4"></rect>
+            <rect x="17" y="9"  width="4" height="12" rx="1.4"></rect>
+          </svg>
+        </div>
+        <h1 class="wordmark" id="titulo">cifra<span>.</span></h1>
+        <p class="tagline">Crie sua conta e comece no zero.</p>
+      </header>
+
+      <form id="cadastro" novalidate>
+
+        <div class="field rise" data-d="1">
+          <label for="nome">Nome</label>
+          <div class="input-wrap">
+            <input id="nome" name="nome" type="text" autocomplete="name" placeholder="Seu nome" required />
+          </div>
+        </div>
+
+        <div class="field rise" data-d="2">
+          <label for="email">E-mail</label>
+          <div class="input-wrap">
+            <input id="email" name="email" type="email" inputmode="email" autocomplete="email" placeholder="voce@exemplo.com" required />
+          </div>
+        </div>
+
+        <div class="field rise" data-d="3">
+          <label for="celular">Celular</label>
+          <div class="input-wrap">
+            <input id="celular" name="celular" type="tel" inputmode="tel" autocomplete="tel" placeholder="(11) 99999-9999" required />
+          </div>
+        </div>
+
+        <div class="field rise" data-d="4">
+          <label for="senha">Senha</label>
+          <div class="input-wrap">
+            <input id="senha" name="senha" type="password" autocomplete="new-password" placeholder="••••••••" minlength="6" required />
+            <button class="toggle-pass" type="button" id="verSenha" aria-label="Mostrar senha" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z"/>
+                <circle cx="12" cy="12" r="2.8"/>
+              </svg>
+            </button>
+          </div>
+          <span class="hint">Mínimo de 6 caracteres.</span>
+        </div>
+
+        <button class="btn rise" data-d="5" type="submit">Criar conta</button>
+
+        <p class="status" id="status"></p> <!-- modifica: mostra a resposta da API -->
+      </form>
+
+      <div class="divider rise" data-d="6">ou</div>
+
+      <p class="foot rise" data-d="7">
+        Já tem conta? <a href="/index.html">Entrar</a>
+      </p>
+
+      <p class="secure rise" data-d="7">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="4" y="10" width="16" height="10" rx="2.5"/>
+          <path d="M8 10V7.5a4 4 0 0 1 8 0V10"/>
+        </svg>
+        Verificação em duas etapas
+      </p>
+
+    </section>
+  </main>
+
+<script>
+  const senha = document.getElementById('senha');
+  const botao = document.getElementById('verSenha');
+
+  botao.addEventListener('click', () => {
+    const mostrando = senha.type === 'text';
+    senha.type = mostrando ? 'password' : 'text';
+    botao.setAttribute('aria-pressed', String(!mostrando));
+    botao.setAttribute('aria-label', mostrando ? 'Mostrar senha' : 'Ocultar senha');
+  });
+
+  const form = document.getElementById('cadastro');
+  const status = document.getElementById('status');
+  const card = document.querySelector('.card');
+
+  function falhar(mensagem, campos) {
+    status.textContent = mensagem;
+    status.className = 'status error';
+    campos.forEach(id => document.getElementById(id).classList.add('invalid'));
+    card.classList.remove('shake');
+    void card.offsetWidth;
+    card.classList.add('shake');
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    document.querySelectorAll('input').forEach(i => i.classList.remove('invalid'));
+    status.textContent = '';
+    status.className = 'status';
+
+    const nome = document.getElementById('nome').value.trim();
+    const email = document.getElementById('email').value.trim();
+    const celular = document.getElementById('celular').value.trim();
+    const senha = document.getElementById('senha').value;
+
+    if (!nome) return falhar('Informe seu nome.', ['nome']);
+    if (!email) return falhar('Informe seu e-mail.', ['email']);
+    if (!celular) return falhar('Informe seu celular.', ['celular']);
+    if (senha.length < 6) return falhar('A senha precisa ter 6 caracteres ou mais.', ['senha']);
+
+    const r = await fetch('/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nome, email, celular, senha })
+    });
+
+    if (r.ok) {
+      document.getElementById('overlay').classList.add('show');
+      setTimeout(() => window.location.href = '/index.html', 1800);
+      return;
+    }
+
+    if (r.status === 409) return falhar('Este e-mail já está cadastrado.', ['email']);
+    falhar(await r.text(), []);
+  });
+</script>
+
+  <div class="overlay" id="overlay">
+    <div class="modal">
+      <div class="icon">
+        <svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></svg>
+      </div>
+      <h2>Conta criada</h2>
+      <p>Redirecionando para o login...</p>
+    </div>
+  </div>
+</body>
+</html>

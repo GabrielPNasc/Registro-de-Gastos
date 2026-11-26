@@ -27,8 +27,8 @@ public class User {
     private  String number_cellphone;
     private  String email;
     private  String password;
-    private String emailVerified;
-    private String phoneVerified;
-    private Boolean active;
+    private Boolean emailVerified = false; // modifica: coluna email_verified é boolean NOT NULL no banco
+    private Boolean phoneVerified = false; // modifica: coluna phone_verified é boolean NOT NULL no banco
+    private Boolean active = true; // modifica: usuário novo já entra ativo
 
 }
