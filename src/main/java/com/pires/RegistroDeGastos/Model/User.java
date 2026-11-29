@@ -24,11 +24,9 @@ public class User {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     private  String name;
-    private  String number_cellphone;
     private  String email;
     private  String password;
     private Boolean emailVerified = false; // modifica: coluna email_verified é boolean NOT NULL no banco
-    private Boolean phoneVerified = false; // modifica: coluna phone_verified é boolean NOT NULL no banco
     private Boolean active = true; // modifica: usuário novo já entra ativo
 
 }

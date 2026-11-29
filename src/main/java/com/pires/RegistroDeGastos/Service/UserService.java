@@ -20,11 +20,10 @@ public class UserService {
         return repository.existsByEmail(email);
     }
 
-    public User cadastrar(String nome, String email, String celular, String senha) { 
+    public User cadastrar(String nome, String email, String senha) { 
         User user = new User();
         user.setName(nome);
         user.setEmail(email);
-        user.setNumber_cellphone(celular);
         user.setPassword(encoder.encode(senha)); 
         return repository.save(user); 
     }

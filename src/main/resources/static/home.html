@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#080808" />
+<title>cifra — início</title>
+<style>
+  :root {
+    --bg:          #080808;
+    --surface:     #0E0E0E;
+    --surface-2:   #141414;
+    --line:        #1E1E1E;
+    --line-strong: #333333;
+
+    --text:        #F5F5F5;
+    --text-2:      #8A8A8A;
+    --text-3:      #5C5C5C;
+
+    --radius:      18px;
+    --radius-sm:   12px;
+
+    --chart-fixed:    #F2F2F2;
+    --chart-variable: #8C8C8C;
+    --chart-impulse:  #FF6B4A;
+    --chart-income:   #3DDC97;
+
+    --ease: cubic-bezier(.16, 1, .3, 1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body { min-height: 100%; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Inter, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+    overflow-x: hidden;
+  }
+
+  .glow {
+    position: fixed;
+    inset: -40% -20% auto -20%;
+    height: 70vh;
+    background: radial-gradient(45% 45% at 50% 0%, rgba(255,255,255,.06), transparent 70%);
+    filter: blur(10px);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .app {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 560px;
+    margin: 0 auto;
+    padding:
+      max(20px, env(safe-area-inset-top))
+      max(18px, env(safe-area-inset-right))
+      8px
+      max(18px, env(safe-area-inset-left));
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 2px 2px;
+  }
+
+  .brand {
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -.045em;
+  }
+  .brand span { color: var(--text-3); }
+
+  .avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--surface-2);
+    border: 1px solid var(--line-strong);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .month {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px;
+  }
+
+  .month-label {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+
+  .month-label strong {
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: -.01em;
+    text-transform: capitalize;
+  }
+
+  .month-label span { font-size: 12px; color: var(--text-3); }
+
+  .nav-btn {
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    color: var(--text-2);
+    cursor: pointer;
+    transition: color .2s ease, border-color .2s ease;
+  }
+  .nav-btn:hover { color: var(--text); border-color: var(--line-strong); }
+  .nav-btn svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; }
+
+  .balance {
+    padding: 22px 20px;
+    background: linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,0) 55%), var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+
+  .eyebrow {
+    display: block;
+    font-size: 11.5px;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--text-3);
+  }
+
+  .balance .value {
+    display: block;
+    margin: 8px 0 6px;
+    font-size: 34px;
+    font-weight: 600;
+    letter-spacing: -.04em;
+    line-height: 1;
+  }
+
+  .delta {
+    font-size: 12.5px;
+    color: var(--chart-income);
+  }
+  .delta.neg { color: var(--chart-impulse); }
+
+  .split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .mini {
+    padding: 14px 16px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+  }
+
+  .mini-label {
+    display: block;
+    font-size: 11px;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--text-3);
+    margin-bottom: 6px;
+  }
+
+  .mini-value {
+    font-size: 17px;
+    font-weight: 500;
+    letter-spacing: -.02em;
+  }
+  .mini-value.income  { color: var(--text); }
+  .mini-value.expense { color: var(--text); }
+
+  .panel {
+    padding: 18px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+
+  .panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+
+  .panel-head h2 {
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: .02em;
+    color: var(--text-2);
+  }
+
+  .panel-head .total {
+    font-size: 13px;
+    color: var(--text-3);
+  }
+
+  .chart {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    padding: 4px 2px 2px;
+  }
+
+  .donut-wrap { position: relative; width: 128px; height: 128px; flex: none; }
+
+  .donut { width: 128px; height: 128px; display: block; }
+  .donut circle { transition: stroke-dasharray .8s var(--ease); }
+
+  .donut-center {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    text-align: center;
+  }
+
+  .donut-center small {
+    display: block;
+    font-size: 10px;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--text-3);
+  }
+
+  .donut-center b {
+    display: block;
+    margin-top: 3px;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -.02em;
+  }
+
+  .legend { list-style: none; display: grid; gap: 10px; flex: 1; }
+
+  .legend li {
+    display: grid;
+    grid-template-columns: 8px 1fr auto;
+    align-items: center;
+    gap: 9px;
+    font-size: 13px;
+    color: var(--text-2);
+  }
+
+  .legend i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--dot);
+  }
+
+  .legend b {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .list { list-style: none; display: grid; }
+
+  .list li {
+    display: grid;
+    grid-template-columns: 34px 1fr auto;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 0;
+    border-top: 1px solid var(--line);
+  }
+  .list li:first-child { border-top: 0; padding-top: 2px; }
+
+  .ico {
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    color: var(--text-2);
+    font-size: 13px;
+  }
+
+  .list .desc {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .list .desc strong {
+    font-size: 13.5px;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .list .desc span { font-size: 11.5px; color: var(--text-3); }
+
+  .list .val {
+    font-size: 13.5px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+  .list .val.in  { color: var(--chart-income); }
+  .list .val.out { color: var(--text); }
+
+  .tabbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10;
+    border-top: 1px solid var(--line);
+    background: rgba(8,8,8,.82);
+    backdrop-filter: blur(14px);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .tabbar-inner {
+    width: 100%;
+    max-width: 560px;
+    margin: 0 auto;
+    height: 62px;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    align-items: center;
+  }
+
+  .tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    height: 100%;
+    justify-content: center;
+    color: var(--text-3);
+    text-decoration: none;
+    font-size: 10.5px;
+    letter-spacing: .02em;
+    transition: color .2s ease;
+  }
+  .tab:hover { color: var(--text-2); }
+  .tab.active { color: var(--text); }
+  .tab svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 1.7; }
+
+  .fab {
+    justify-self: center;
+    width: 54px;
+    height: 54px;
+    margin-top: -18px;
+    border-radius: 50%;
+    border: 0;
+    background: var(--text);
+    color: #080808;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    box-shadow: 0 12px 30px -10px rgba(255,255,255,.45);
+    transition: transform .15s ease;
+  }
+  .fab:hover  { transform: translateY(-1px); }
+  .fab:active { transform: scale(.96); }
+  .fab svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2; }
+
+  .rise { animation: rise .6s var(--ease) both; }
+  .rise[data-d="1"] { animation-delay: .05s; }
+  .rise[data-d="2"] { animation-delay: .10s; }
+  .rise[data-d="3"] { animation-delay: .15s; }
+  .rise[data-d="4"] { animation-delay: .20s; }
+  .rise[data-d="5"] { animation-delay: .25s; }
+  .rise[data-d="6"] { animation-delay: .30s; }
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @media (min-width: 760px) {
+    .app { padding-top: 36px; }
+    .balance .value { font-size: 40px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .001ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+  <div class="glow" aria-hidden="true"></div>
+
+  <main class="app">
+
+    <header class="top rise" data-d="1">
+      <div class="brand">cifra<span>.</span></div>
+      <button class="avatar" aria-label="Perfil">G</button>
+    </header>
+
+    <div class="month rise" data-d="2">
+      <button class="nav-btn" aria-label="Mês anterior">
+        <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <div class="month-label">
+        <strong id="mes">novembro</strong>
+        <span id="ano">2026</span>
+      </div>
+      <button class="nav-btn" aria-label="Próximo mês">
+        <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+      </button>
+    </div>
+
+    <section class="balance rise" data-d="3">
+      <span class="eyebrow">saldo do mês</span>
+      <strong class="value" id="saldo">—</strong>
+      <span class="delta" id="delta">—</span>
+    </section>
+
+    <section class="split rise" data-d="4">
+      <div class="mini">
+        <span class="mini-label">entradas</span>
+        <span class="mini-value income" id="entradas">—</span>
+      </div>
+      <div class="mini">
+        <span class="mini-label">saídas</span>
+        <span class="mini-value expense" id="saidas">—</span>
+      </div>
+    </section>
+
+    <section class="panel rise" data-d="5">
+      <header class="panel-head">
+        <h2>gastos por tipo</h2>
+        <span class="total" id="total-saidas">—</span>
+      </header>
+
+      <div class="chart">
+        <div class="donut-wrap">
+          <svg class="donut" id="donut" viewBox="0 0 140 140" aria-hidden="true"></svg>
+          <div class="donut-center">
+            <small>total</small>
+            <b id="donut-total">—</b>
+          </div>
+        </div>
+        <ul class="legend" id="legenda"></ul>
+      </div>
+    </section>
+
+    <section class="panel rise" data-d="6">
+      <header class="panel-head">
+        <h2>últimos lançamentos</h2>
+        <span class="total">novembro</span>
+      </header>
+      <ul class="list" id="lancamentos"></ul>
+    </section>
+
+  </main>
+
+  <nav class="tabbar" aria-label="Navegação">
+    <div class="tabbar-inner">
+      <a class="tab active" href="/home.html" aria-current="page">
+        <svg viewBox="0 0 24 24"><path d="M4 10.5L12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"/></svg>
+        início
+      </a>
+      <a class="tab" href="#">
+        <svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>
+        relatório
+      </a>
+      <button class="fab" aria-label="Novo lançamento">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <a class="tab" href="#">
+        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 9h8M8 13h5"/></svg>
+        lançamentos
+      </a>
+      <a class="tab" href="#">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.5 3-5.5 7-5.5s7 2 7 5.5"/></svg>
+        perfil
+      </a>
+    </div>
+  </nav>
+
+<script>
+  const dados = {
+    entradas: 6200,
+    saidas: 3720,
+    variacao: 12,
+    tipos: [
+      { nome: 'fixo',     valor: 2306, cor: '#F2F2F2' },
+      { nome: 'variável', valor: 930,  cor: '#8C8C8C' },
+      { nome: 'atoa',     valor: 484,  cor: '#FF6B4A' }
+    ],
+    lancamentos: [
+      { desc: 'mercado',  tipo: 'fixo',     valor: -248.90, data: '26 nov' },
+      { desc: 'salário',  tipo: 'entrada',  valor: 6200.00, data: '05 nov' },
+      { desc: 'uber',     tipo: 'variável', valor: -32.40,  data: '24 nov' },
+      { desc: 'delivery', tipo: 'atoa',     valor: -58.00,  data: '23 nov' }
+    ]
+  };
+
+  const brl = n => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+  document.getElementById('saldo').textContent = brl(dados.entradas - dados.saidas);
+  document.getElementById('entradas').textContent = brl(dados.entradas);
+  document.getElementById('saidas').textContent = brl(dados.saidas);
+  document.getElementById('total-saidas').textContent = brl(dados.saidas);
+  document.getElementById('donut-total').textContent = brl(dados.saidas);
+
+  const delta = document.getElementById('delta');
+  delta.textContent = `${dados.variacao >= 0 ? '+' : ''}${dados.variacao}% vs. outubro`;
+  delta.classList.toggle('neg', dados.variacao < 0);
+
+  const totalTipos = dados.tipos.reduce((soma, t) => soma + t.valor, 0);
+  const raio = 54;
+  const volta = 2 * Math.PI * raio;
+  const svg = document.getElementById('donut');
+  const legenda = document.getElementById('legenda');
+
+  let acumulado = 0;
+
+  dados.tipos.forEach(tipo => {
+    const fatia = (tipo.valor / totalTipos) * volta;
+
+    const circulo = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    circulo.setAttribute('cx', 70);
+    circulo.setAttribute('cy', 70);
+    circulo.setAttribute('r', raio);
+    circulo.setAttribute('fill', 'none');
+    circulo.setAttribute('stroke', tipo.cor);
+    circulo.setAttribute('stroke-width', 13);
+    circulo.setAttribute('stroke-dasharray', `${fatia} ${volta - fatia}`);
+    circulo.setAttribute('stroke-dashoffset', -acumulado);
+    circulo.setAttribute('transform', 'rotate(-90 70 70)');
+    svg.appendChild(circulo);
+
+    acumulado += fatia;
+
+    const item = document.createElement('li');
+    item.innerHTML = `
+      <i style="--dot:${tipo.cor}"></i>
+      <span>${tipo.nome}</span>
+      <b>${Math.round((tipo.valor / totalTipos) * 100)}%</b>
+    `;
+    legenda.appendChild(item);
+  });
+
+  const lista = document.getElementById('lancamentos');
+
+  dados.lancamentos.forEach(item => {
+    const entrada = item.valor > 0;
+
+    const li = document.createElement('li');
+    li.innerHTML = `
+      <span class="ico">${item.desc.charAt(0).toUpperCase()}</span>
+      <span class="desc">
+        <strong>${item.desc}</strong>
+        <span>${item.tipo} · ${item.data}</span>
+      </span>
+      <span class="val ${entrada ? 'in' : 'out'}">${entrada ? '+' : ''}${brl(item.valor)}</span>
+    `;
+    lista.appendChild(li);
+  });
+</script>
+</body>
+</html>

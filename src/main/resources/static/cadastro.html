@@ -310,18 +310,6 @@
   .foot a { color: var(--text); font-weight: 500; }
   .foot a:hover { text-decoration: underline; text-underline-offset: 3px; }
 
-  .secure {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    margin-top: 22px;
-    font-size: 11.5px;
-    color: var(--text-3);
-    letter-spacing: .01em;
-  }
-  .secure svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 1.5; }
-
   .rise { animation: rise .7s var(--ease) both; }
   .rise[data-d="1"] { animation-delay: .15s; }
   .rise[data-d="2"] { animation-delay: .22s; }
@@ -385,13 +373,6 @@
         </div>
 
         <div class="field rise" data-d="3">
-          <label for="celular">Celular</label>
-          <div class="input-wrap">
-            <input id="celular" name="celular" type="tel" inputmode="tel" autocomplete="tel" placeholder="(11) 99999-9999" required />
-          </div>
-        </div>
-
-        <div class="field rise" data-d="4">
           <label for="senha">Senha</label>
           <div class="input-wrap">
             <input id="senha" name="senha" type="password" autocomplete="new-password" placeholder="••••••••" minlength="6" required />
@@ -405,23 +386,15 @@
           <span class="hint">Mínimo de 6 caracteres.</span>
         </div>
 
-        <button class="btn rise" data-d="5" type="submit">Criar conta</button>
+        <button class="btn rise" data-d="4" type="submit">Criar conta</button>
 
         <p class="status" id="status"></p> <!-- modifica: mostra a resposta da API -->
       </form>
 
-      <div class="divider rise" data-d="6">ou</div>
+      <div class="divider rise" data-d="5">ou</div>
 
-      <p class="foot rise" data-d="7">
+      <p class="foot rise" data-d="6">
         Já tem conta? <a href="/index.html">Entrar</a>
-      </p>
-
-      <p class="secure rise" data-d="7">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="4" y="10" width="16" height="10" rx="2.5"/>
-          <path d="M8 10V7.5a4 4 0 0 1 8 0V10"/>
-        </svg>
-        Verificação em duas etapas
       </p>
 
     </section>
@@ -460,18 +433,16 @@
 
     const nome = document.getElementById('nome').value.trim();
     const email = document.getElementById('email').value.trim();
-    const celular = document.getElementById('celular').value.trim();
     const senha = document.getElementById('senha').value;
 
     if (!nome) return falhar('Informe seu nome.', ['nome']);
     if (!email) return falhar('Informe seu e-mail.', ['email']);
-    if (!celular) return falhar('Informe seu celular.', ['celular']);
     if (senha.length < 6) return falhar('A senha precisa ter 6 caracteres ou mais.', ['senha']);
 
     const r = await fetch('/api/auth/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ nome, email, celular, senha })
+      body: JSON.stringify({ nome, email, senha })
     });
 
     if (r.ok) {

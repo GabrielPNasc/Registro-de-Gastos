@@ -52,7 +52,6 @@ $ cat status.txt
 [✓] conexão com postgresql
 
 [ ] sessão de login
-[ ] verificação em duas etapas
 [ ] dashboard mensal
 [ ] gráficos por categoria
 [ ] lançamentos por voz
@@ -195,10 +194,9 @@ só os dados têm cor:
 $ cat roadmap.txt
 
 01  sessão de login e proteção das rotas
-02  verificação em duas etapas
-03  dashboard mensal com gráficos
-04  lançamentos por texto e voz
-05  deploy
+02  dashboard mensal com gráficos
+03  lançamentos por texto e voz
+04  deploy
 ```
 
 ---

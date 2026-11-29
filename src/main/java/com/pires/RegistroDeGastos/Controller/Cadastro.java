@@ -24,9 +24,9 @@ public class Cadastro {
             return ResponseEntity.status(409).body("E-mail já cadastrado"); 
         }
 
-        service.cadastrar(req.nome(), req.email(), req.celular(), req.senha()); 
+        service.cadastrar(req.nome(), req.email(), req.senha()); 
         return ResponseEntity.ok("Conta criada"); 
     }
 
-    public record RegisterRequest(String nome, String email, String celular, String senha) {}
+    public record RegisterRequest(String nome, String email, String senha) {}
 }
