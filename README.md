@@ -52,6 +52,7 @@ $ cat status.txt
 [✓] conexão com postgresql
 
 [ ] sessão de login
+[ ] verificação em duas etapas
 [ ] dashboard mensal
 [ ] gráficos por categoria
 [ ] lançamentos por voz
@@ -162,43 +163,4 @@ $ curl -X POST /api/auth/login
 
 ---
 
-## paleta
 
-```bash
-$ cat palette.css
-```
-
-```css
---bg           #080808   fundo
---surface      #0E0E0E   card
---surface-2    #141414   inputs
---line         #222222   bordas
---text         #F5F5F5   texto
---text-2       #8A8A8A   secundário
-```
-
-só os dados têm cor:
-
-```css
---chart-fixed      #F2F2F2   gasto fixo
---chart-variable   #8C8C8C   gasto variável
---chart-impulse    #FF6B4A   gasto atoa · erro
---chart-income     #3DDC97   ganho · sucesso
-```
-
----
-
-## roadmap
-
-```bash
-$ cat roadmap.txt
-
-01  sessão de login e proteção das rotas
-02  dashboard mensal com gráficos
-03  lançamentos por texto e voz
-04  deploy
-```
-
----
-
-<sub>© 2026 — cifra · feito à mão</sub>
