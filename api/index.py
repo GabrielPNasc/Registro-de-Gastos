@@ -34,7 +34,3 @@ def login():
         return "E-mail ou senha inválidos", 401
 
     return "ok"
-
-
-if __name__ == "__main__":
-    app.run(port=8000)
