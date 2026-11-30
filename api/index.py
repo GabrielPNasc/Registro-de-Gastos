@@ -9,8 +9,11 @@ from login import entrar
 from db import conectar
 
 app = Flask(__name__)
-
 import traceback
+
+@app.errorhandler(Exception)
+def mostrar_erro(e):
+    return traceback.format_exc(), 500
 
 @app.errorhandler(Exception)
 def mostrar_erro(e):
