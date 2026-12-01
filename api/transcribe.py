@@ -34,7 +34,18 @@ NUMEROS = {
 RUIDO = {
     "gastei", "paguei", "comprei", "foi", "de", "do", "da", "no", "na", "em",
     "um", "uma", "reais", "real", "pila", "conto", "contos", "por", "para",
-    "o", "a", "os", "as", "e", "com",
+    "o", "a", "os", "as", "e", "com", "recebi", "receber", "ganhei", "ganhar",
+    "entrou", "entrada", "caiu", "receita", "reembolso", "estorno", "vendi",
+    "vender", "perdi", "perder",
+}
+
+# Verbos que indicam dinheiro saindo.
+SAIDAS = {"gastei", "paguei", "comprei", "perdi", "gasto", "pagar"}
+
+# Verbos que indicam dinheiro entrando.
+ENTRADAS = {
+    "recebi", "receber", "ganhei", "ganhar", "entrou", "entrada", "receita",
+    "reembolso", "estorno", "vendi", "vender", "caiu", "depositaram",
 }
 
 # Palavra-chave -> natureza provavel. A ordem e a prioridade de desempate.
@@ -136,14 +147,42 @@ def natureza_do_texto(texto):
     return "variable"
 
 
+def tipo_do_texto(texto):
+    """Decide se a frase e entrada (income) ou saida (expense).
+
+    Compara palavra inteira, nao trecho. Saida tem prioridade: se a frase
+    misturar ("recebi e paguei"), o gasto e o que foi registrado.
+    Sem verbo nenhum, assume expense, que e o uso mais comum.
+    """
+    palavras = set(_palavras(texto))
+
+    if palavras & SAIDAS:
+        return "expense"
+
+    if palavras & ENTRADAS:
+        return "income"
+
+    return "expense"
+
+
 def interpretar(texto):
-    """Junta as tres leituras da frase em um dicionario pronto para o JSON."""
+    """Junta as leituras da frase em um dicionario pronto para o JSON.
+
+    Quando e entrada e nao sobrou nenhum nome ("recebi 130"), a descricao
+    vira "entrada", que e mais legivel na lista do que "lancamento".
+    """
     texto = (texto or "").strip()
+    tipo = tipo_do_texto(texto)
+    descricao = descricao_do_texto(texto)
+
+    if tipo == "income" and descricao == "lançamento":
+        descricao = "entrada"
 
     return {
-        "descricao": descricao_do_texto(texto),
+        "descricao": descricao,
         "valor": valor_do_texto(texto),
         "natureza": natureza_do_texto(texto),
+        "tipo": tipo,
     }
 
 

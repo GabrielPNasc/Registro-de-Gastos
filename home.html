@@ -798,6 +798,7 @@
   const escuta = document.getElementById('escuta');
 
   let tipoEscolhido = 'variable';
+  let tipoDetectado = '';
 
   const iOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
@@ -828,6 +829,7 @@
     ouvido.textContent = aviso || (dados.texto ? `“${dados.texto}”` : 'Digite os dados do lançamento.');
     campoDesc.value = descricao;
     campoValor.value = dados.valor > 0 ? dados.valor.toFixed(2).replace('.', ',') : '';
+    tipoDetectado = dados.tipo || '';
     marcarTipo(dados.natureza || 'variable');
     sheet.classList.add('open');
     if (!aviso && !iOS) campoDesc.focus();
@@ -1032,7 +1034,8 @@
         body: JSON.stringify({
           descricao: campoDesc.value.trim(),
           valor: bruto > 0 ? bruto : 0,
-          natureza: tipoEscolhido
+          natureza: tipoEscolhido,
+          tipo: tipoDetectado
         })
       });
 

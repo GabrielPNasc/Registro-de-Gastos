@@ -16,7 +16,7 @@ from register import cadastrar
 from login import entrar
 from db import conectar
 from transacions import transacoes
-from transcribe import transcrever, interpretar, valor_do_texto, natureza_do_texto
+from transcribe import transcrever, interpretar, valor_do_texto, natureza_do_texto, tipo_do_texto
 
 app = Flask(__name__)
 
@@ -30,10 +30,9 @@ SEMANA = 604800
 def sessao():
     """Quem esta logado nesta requisicao, ou None.
 
-    Le o cookie "sessao", confere a assinatura e a idade. Cookie adulterado,
-    expirado ou assinado com outra chave cai em BadSignature e vira None.
-    E a unica fonte de identidade do sistema: nenhuma rota aceita user_id
-    vindo do navegador.
+    Le o cookie "sessao", confere a assinatura e a idade (7 dias). Cookie
+    adulterado, expirado ou assinado com outra chave cai em BadSignature.
+    E a unica fonte de identidade: nenhuma rota aceita user_id do navegador.
     """
     token = request.cookies.get("sessao")
 
@@ -52,8 +51,8 @@ def home():
     """Entrega a home apenas para quem tem sessao.
 
     Sem sessao, redireciona para o login: impede abrir /home.html pela barra
-    de endereco. O arquivo precisa viajar no bundle da funcao (includeFiles
-    no vercel.json), por isso e lido do disco em vez de servido pela CDN.
+    de endereco. O arquivo viaja no bundle da funcao (includeFiles no
+    vercel.json), por isso e lido do disco em vez de vir da CDN.
     """
     if not sessao():
         return redirect("/")
@@ -74,9 +73,9 @@ def registrar():
 def login():
     """Autentica e grava o cookie de sessao.
 
-    E-mail normalizado para casar com o cadastro. A comparacao da senha e
-    feita em entrar() com bcrypt, contra o hash guardado. E-mail inexistente
-    recebe a mesma resposta de senha errada, para nao revelar cadastro.
+    E-mail normalizado para casar com o cadastro. A senha e comparada em
+    entrar() com bcrypt, contra o hash guardado. E-mail inexistente recebe
+    a mesma resposta de senha errada, para nao revelar quem tem conta.
     """
     dados = request.get_json() or {}
     email = (dados.get("email") or "").strip().lower()
@@ -208,10 +207,9 @@ def transcrever_audio():
 def transacao():
     """Grava um lancamento resolvendo no servidor o que o navegador nao mandar.
 
-    Se o valor chega vazio ou invalido, tenta extrair da descricao. Continua
-    sem valor, responde 400 em vez de estourar no banco (amount > 0).
-    Natureza fora dos tres valores permitidos e deduzida do texto.
-    O type e sempre "expense": nao existe entrada de receita no front.
+    Valor vazio ou invalido e extraido da descricao; sem valor possivel, 400.
+    Natureza fora dos tres permitidos e deduzida do texto. O tipo tambem:
+    "recebi" e "ganhei" viram income. Sem verbo de entrada, e expense.
     """
     dados = request.get_json() or {}
 
@@ -222,6 +220,7 @@ def transacao():
 
     descricao = (dados.get("descricao") or "").strip()
     natureza = dados.get("natureza")
+    tipo = dados.get("tipo")
 
     try:
         valor = float(dados.get("valor"))
@@ -237,10 +236,13 @@ def transacao():
     if natureza not in ("fixed", "variable", "impulse"):
         natureza = natureza_do_texto(descricao)
 
+    if tipo not in ("income", "expense"):
+        tipo = tipo_do_texto(descricao)
+
     return transacoes(
         usuario["id"],
-        descricao or "lançamento",
+        descricao or ("entrada" if tipo == "income" else "lançamento"),
         valor,
-        "expense",
+        tipo,
         natureza,
     )
