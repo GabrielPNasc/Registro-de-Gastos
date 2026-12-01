@@ -2,7 +2,7 @@ import os
 import sys
 sys.path.insert(0, os.path.dirname(__file__))
 
-from flask import Flask, request, redirect, send_file
+from flask import Flask, request, redirect, send_file, jsonify
 
 from register import cadastrar
 from login import entrar
@@ -66,6 +66,34 @@ def login():
     resposta = app.make_response("ok")
     resposta.set_cookie("sessao", serializador.dumps({"id": linha["id"]}), httponly=True, samesite="Lax", max_age=604800)
     return resposta
+
+@app.get("/api/transactions")
+def listar():
+    usuario = sessao()
+
+    if not usuario:
+        return "Faça login", 401
+
+    with conectar() as conn, conn.cursor() as cur:
+        cur.execute(
+            "select id, description, amount, nature, type from transactions "
+            "where user_id = %s "
+            "order by id desc",
+            (usuario["id"],),
+        )
+        linhas = cur.fetchall()
+
+    return jsonify([
+        {
+            "id": linha["id"],
+            "descricao": linha["description"] or "",
+            "valor": float(linha["amount"]),
+            "natureza": linha["nature"],
+            "tipo": linha["type"],
+        }
+        for linha in linhas
+    ])
+
 
 @app.post("/api/transactions")
 def transacao():

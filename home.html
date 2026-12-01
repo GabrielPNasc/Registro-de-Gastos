@@ -649,85 +649,116 @@
   </div>
 
 <script>
-  const dados = {
-    entradas: 6200,
-    saidas: 3720,
-    variacao: 12,
-    tipos: [
-      { nome: 'fixo',     valor: 2306, cor: '#F2F2F2' },
-      { nome: 'variável', valor: 930,  cor: '#8C8C8C' },
-      { nome: 'atoa',     valor: 484,  cor: '#FF6B4A' }
-    ],
-    lancamentos: [
-      { desc: 'mercado',  tipo: 'fixo',     valor: -248.90, data: '26 nov' },
-      { desc: 'salário',  tipo: 'entrada',  valor: 6200.00, data: '05 nov' },
-      { desc: 'uber',     tipo: 'variável', valor: -32.40,  data: '24 nov' },
-      { desc: 'delivery', tipo: 'atoa',     valor: -58.00,  data: '23 nov' }
-    ]
-  };
-
   const brl = n => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
-  document.getElementById('saldo').textContent = brl(dados.entradas - dados.saidas);
-  document.getElementById('entradas').textContent = brl(dados.entradas);
-  document.getElementById('saidas').textContent = brl(dados.saidas);
-  document.getElementById('total-saidas').textContent = brl(dados.saidas);
-  document.getElementById('donut-total').textContent = brl(dados.saidas);
+  const CORES = { fixed: '#F2F2F2', variable: '#8C8C8C', impulse: '#FF6B4A' };
+  const NOMES = { fixed: 'fixo', variable: 'variável', impulse: 'à toa' };
 
-  const delta = document.getElementById('delta');
-  delta.textContent = `${dados.variacao >= 0 ? '+' : ''}${dados.variacao}% vs. outubro`;
-  delta.classList.toggle('neg', dados.variacao < 0);
-
-  const totalTipos = dados.tipos.reduce((soma, t) => soma + t.valor, 0);
-  const raio = 54;
-  const volta = 2 * Math.PI * raio;
-  const svg = document.getElementById('donut');
-  const legenda = document.getElementById('legenda');
-
-  let acumulado = 0;
-
-  dados.tipos.forEach(tipo => {
-    const fatia = (tipo.valor / totalTipos) * volta;
-
-    const circulo = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-    circulo.setAttribute('cx', 70);
-    circulo.setAttribute('cy', 70);
-    circulo.setAttribute('r', raio);
-    circulo.setAttribute('fill', 'none');
-    circulo.setAttribute('stroke', tipo.cor);
-    circulo.setAttribute('stroke-width', 13);
-    circulo.setAttribute('stroke-dasharray', `${fatia} ${volta - fatia}`);
-    circulo.setAttribute('stroke-dashoffset', -acumulado);
-    circulo.setAttribute('transform', 'rotate(-90 70 70)');
-    svg.appendChild(circulo);
-
-    acumulado += fatia;
-
-    const item = document.createElement('li');
-    item.innerHTML = `
-      <i style="--dot:${tipo.cor}"></i>
-      <span>${tipo.nome}</span>
-      <b>${Math.round((tipo.valor / totalTipos) * 100)}%</b>
-    `;
-    legenda.appendChild(item);
-  });
+  const escapar = texto => String(texto).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   const lista = document.getElementById('lancamentos');
 
-  dados.lancamentos.forEach(item => {
-    const entrada = item.valor > 0;
+  function desenharResumo(itens) {
+    const entradas = itens.filter(i => i.tipo === 'income').reduce((soma, i) => soma + i.valor, 0);
+    const saidas = itens.filter(i => i.tipo === 'expense').reduce((soma, i) => soma + i.valor, 0);
 
-    const li = document.createElement('li');
-    li.innerHTML = `
-      <span class="ico">${item.desc.charAt(0).toUpperCase()}</span>
-      <span class="desc">
-        <strong>${item.desc}</strong>
-        <span>${item.tipo} · ${item.data}</span>
-      </span>
-      <span class="val ${entrada ? 'in' : 'out'}">${entrada ? '+' : ''}${brl(item.valor)}</span>
-    `;
-    lista.appendChild(li);
-  });
+    document.getElementById('saldo').textContent = brl(entradas - saidas);
+    document.getElementById('entradas').textContent = brl(entradas);
+    document.getElementById('saidas').textContent = brl(saidas);
+    document.getElementById('total-saidas').textContent = brl(saidas);
+    document.getElementById('donut-total').textContent = brl(saidas);
+    document.getElementById('delta').textContent = itens.length === 1 ? '1 lançamento' : itens.length + ' lançamentos';
+  }
+
+  function desenharDonut(itens) {
+    const svg = document.getElementById('donut');
+    const legenda = document.getElementById('legenda');
+
+    svg.innerHTML = '';
+    legenda.innerHTML = '';
+
+    const total = itens.reduce((soma, i) => soma + i.valor, 0);
+
+    if (!total) {
+      legenda.innerHTML = '<li><span>nenhum gasto</span><b>—</b></li>';
+      return;
+    }
+
+    const raio = 54;
+    const volta = 2 * Math.PI * raio;
+    let acumulado = 0;
+
+    ['fixed', 'variable', 'impulse'].forEach(tipo => {
+      const valor = itens.filter(i => i.natureza === tipo).reduce((soma, i) => soma + i.valor, 0);
+
+      if (!valor) return;
+
+      const fatia = (valor / total) * volta;
+
+      const circulo = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      circulo.setAttribute('cx', 70);
+      circulo.setAttribute('cy', 70);
+      circulo.setAttribute('r', raio);
+      circulo.setAttribute('fill', 'none');
+      circulo.setAttribute('stroke', CORES[tipo]);
+      circulo.setAttribute('stroke-width', 13);
+      circulo.setAttribute('stroke-dasharray', `${fatia} ${volta - fatia}`);
+      circulo.setAttribute('stroke-dashoffset', -acumulado);
+      circulo.setAttribute('transform', 'rotate(-90 70 70)');
+      svg.appendChild(circulo);
+
+      acumulado += fatia;
+
+      const item = document.createElement('li');
+      item.innerHTML = `
+        <i style="--dot:${CORES[tipo]}"></i>
+        <span>${NOMES[tipo]}</span>
+        <b>${Math.round((valor / total) * 100)}%</b>
+      `;
+      legenda.appendChild(item);
+    });
+  }
+
+  function desenharLista(itens) {
+    lista.innerHTML = '';
+
+    if (!itens.length) {
+      lista.innerHTML = '<li><span class="desc"><strong>nenhum lançamento</strong></span></li>';
+      return;
+    }
+
+    itens.forEach(item => {
+      const entrada = item.tipo === 'income';
+
+      const li = document.createElement('li');
+      li.innerHTML = `
+        <span class="ico">${escapar(item.descricao.charAt(0).toUpperCase())}</span>
+        <span class="desc">
+          <strong>${escapar(item.descricao)}</strong>
+          <span>${NOMES[item.natureza] || item.natureza}</span>
+        </span>
+        <span class="val ${entrada ? 'in' : 'out'}">${entrada ? '+' : '-'}${brl(item.valor)}</span>
+      `;
+      lista.appendChild(li);
+    });
+  }
+
+  async function carregar() {
+    const resposta = await fetch('/api/transactions');
+
+    if (resposta.status === 401) {
+      location.replace('/');
+      return;
+    }
+
+    const itens = await resposta.json();
+
+    desenharResumo(itens);
+    desenharDonut(itens.filter(i => i.tipo === 'expense'));
+    desenharLista(itens);
+  }
+
+  carregar();
   const falar = document.getElementById('falar');
   const sheet = document.getElementById('sheet');
   const form = document.getElementById('confirmacao');
@@ -877,6 +908,7 @@
       }
 
       fechar();
+      carregar();
     } catch (erro) {
       ouvido.textContent = 'Falha de rede: ' + erro.message;
     }
