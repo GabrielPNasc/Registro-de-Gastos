@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#080808" />
 <title>cifra — início</title>
+<link rel="manifest" href="/manifest.json" />
+<link rel="apple-touch-icon" href="/icon-180.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="cifra" />
 <style>
   :root {
     --bg:          #080808;
@@ -414,6 +420,28 @@
     50%      { box-shadow: 0 0 0 14px rgba(255,107,74,0); }
   }
 
+  .escuta {
+    position: fixed;
+    left: 50%;
+    bottom: 92px;
+    transform: translateX(-50%);
+    max-width: 76vw;
+    padding: 8px 14px;
+    background: var(--surface-2);
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    font-size: 12.5px;
+    color: var(--text-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s ease;
+    z-index: 5;
+  }
+  .escuta.on { opacity: 1; }
+
   .sheet {
     position: fixed;
     inset: 0;
@@ -593,6 +621,8 @@
 
   </main>
 
+  <div class="escuta" id="escuta"></div>
+
   <nav class="tabbar" aria-label="Navegação">
     <div class="tabbar-inner">
       <a class="tab active" href="/home" aria-current="page">
@@ -766,6 +796,7 @@
   const campoDesc = document.getElementById('desc');
   const campoValor = document.getElementById('valor');
   const botoesTipo = document.querySelectorAll('#natureza button');
+  const escuta = document.getElementById('escuta');
 
   let tipoEscolhido = 'variable';
 
@@ -774,7 +805,10 @@
   let escutando = false;
   let reconhecimento = null;
   let textoFalado = '';
+  let textoParcial = '';
   let tentativas = 0;
+
+  const textoTotal = () => (textoFalado + ' ' + textoParcial).trim();
 
   const numeros = {
     zero: 0, um: 1, uma: 1, dois: 2, duas: 2, três: 3, tres: 3, quatro: 4,
@@ -866,6 +900,7 @@
   function pararEscuta() {
     escutando = false;
     falar.classList.remove('ouvindo');
+    escuta.classList.remove('on');
 
     if (reconhecimento) {
       reconhecimento.onend = null;
@@ -880,9 +915,10 @@
   }
 
   function finalizarEscuta() {
-    const dito = textoFalado.trim();
+    const dito = textoTotal();
 
     textoFalado = '';
+    textoParcial = '';
     tentativas = 0;
     pararEscuta();
 
@@ -904,15 +940,15 @@
 
     const motor = new Reconhecimento();
     motor.lang = 'pt-BR';
-    motor.continuous = true;
+    motor.continuous = !iOS;
     motor.interimResults = true;
     motor.maxAlternatives = 1;
 
     reconhecimento = motor;
     escutando = true;
     falar.classList.add('ouvindo');
-
-    abrirConfirmacao('', 'ouvindo… fale agora');
+    escuta.textContent = 'ouvindo…';
+    escuta.classList.add('on');
 
     motor.onresult = evento => {
       let parcial = '';
@@ -921,10 +957,11 @@
         const parte = evento.results[i][0].transcript;
 
         if (evento.results[i].isFinal) textoFalado += ' ' + parte;
-        else parcial += parte;
+        else parcial += ' ' + parte;
       }
 
-      ouvido.textContent = (textoFalado + ' ' + parcial).trim() || 'ouvindo… fale agora';
+      textoParcial = parcial;
+      escuta.textContent = textoTotal() || 'ouvindo…';
     };
 
     motor.onerror = evento => {
@@ -946,20 +983,15 @@
     motor.onend = () => {
       if (!escutando) return;
 
-      if (textoFalado.trim()) {
+      if (textoTotal()) {
         finalizarEscuta();
         return;
       }
 
       if (tentativas < 3) {
         tentativas++;
-
-        try {
-          motor.start();
-        } catch (erro) {
-          finalizarEscuta();
-        }
-
+        reconhecimento = null;
+        iniciarEscuta();
         return;
       }
 
@@ -980,6 +1012,7 @@
     }
 
     textoFalado = '';
+    textoParcial = '';
     tentativas = 0;
     iniciarEscuta();
   });
