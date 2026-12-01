@@ -27,28 +27,6 @@ def _cabecalhos(chave):
     }
 
 
-def checar():
-    chave = _chave()
-
-    if not chave:
-        return "chave ausente"
-
-    pedido = urllib.request.Request(
-        "https://api.groq.com/openai/v1/models",
-        headers=_cabecalhos(chave),
-    )
-
-    try:
-        with urllib.request.urlopen(pedido, timeout=15) as resposta:
-            return "chave valida"
-    except urllib.error.HTTPError as erro:
-        print("checagem: groq", erro.code)
-        return "chave recusada " + str(erro.code)
-    except Exception as erro:
-        print("checagem:", type(erro).__name__)
-        return "sem acesso a groq"
-
-
 def _enviar(modelo, audio, nome, tipo, chave):
     limite = "cifra" + uuid.uuid4().hex
     corpo = b""

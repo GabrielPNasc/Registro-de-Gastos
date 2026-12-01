@@ -8,7 +8,7 @@ from register import cadastrar
 from login import entrar
 from db import conectar
 from transacions import transacoes
-from transcribe import transcrever, checar
+from transcribe import transcrever
 
 app = Flask(__name__)
 
@@ -94,11 +94,6 @@ def listar():
         }
         for linha in linhas
     ])
-
-
-@app.get("/api/transcribe/status")
-def transcrever_status():
-    return checar()
 
 
 @app.post("/api/transcribe")

@@ -806,6 +806,12 @@
   let fluxoAudio = null;
   let partesAudio = [];
 
+  let contextoAudio = null;
+  let ouvinte = null;
+  let falouAlgo = false;
+  let ultimoSom = 0;
+  let limiteRuido = 0.015;
+
   const numeros = {    zero: 0, um: 1, uma: 1, dois: 2, duas: 2, três: 3, tres: 3, quatro: 4,
     cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12,
     treze: 13, quatorze: 14, catorze: 14, quinze: 15, dezesseis: 16,
@@ -892,7 +898,102 @@
     if (!aviso && !iOS) campoDesc.focus();
   }
 
+  function pararAnalise() {
+    if (ouvinte) {
+      clearInterval(ouvinte);
+      ouvinte = null;
+    }
+
+    if (contextoAudio) {
+      const contexto = contextoAudio;
+      contextoAudio = null;
+
+      if (contexto.state !== 'closed') contexto.close().catch(() => {});
+    }
+  }
+
+  function vigiarSilencio(fluxo) {
+    const Contexto = window.AudioContext || window.webkitAudioContext;
+
+    if (!Contexto) return;
+
+    const contexto = new Contexto();
+    contextoAudio = contexto;
+
+    const fonte = contexto.createMediaStreamSource(fluxo);
+    const analisador = contexto.createAnalyser();
+    analisador.fftSize = 1024;
+    fonte.connect(analisador);
+
+    const amostras = new Uint8Array(analisador.fftSize);
+    const comeco = Date.now();
+
+    let calibrando = 0;
+    let somaCalibrada = 0;
+
+    falouAlgo = false;
+    ultimoSom = 0;
+
+    contexto.resume().catch(() => {});
+
+    ouvinte = setInterval(() => {
+      analisador.getByteTimeDomainData(amostras);
+
+      let soma = 0;
+
+      for (let i = 0; i < amostras.length; i++) {
+        const desvio = (amostras[i] - 128) / 128;
+        soma += desvio * desvio;
+      }
+
+      const volume = Math.sqrt(soma / amostras.length);
+      const agora = Date.now();
+
+      if (calibrando < 5) {
+        somaCalibrada += volume;
+        calibrando++;
+        limiteRuido = Math.min(0.05, Math.max(0.012, (somaCalibrada / calibrando) * 2.5));
+        return;
+      }
+
+      if (volume > limiteRuido) {
+        falouAlgo = true;
+        ultimoSom = agora;
+        escuta.textContent = 'ouvindo…';
+        return;
+      }
+
+      if (agora - comeco > 30000) {
+        encerrarGravacao();
+        return;
+      }
+
+      if (falouAlgo && agora - ultimoSom > 1200) {
+        encerrarGravacao();
+        return;
+      }
+
+      if (!falouAlgo && agora - comeco > 7000) {
+        encerrarGravacao();
+      }
+    }, 120);
+  }
+
+  function encerrarGravacao() {
+    pararAnalise();
+
+    if (!falouAlgo) {
+      pararGravacao();
+      abrirConfirmacao('', 'Não ouvi nada. Digite abaixo.');
+      return;
+    }
+
+    if (gravador && gravador.state !== 'inactive') gravador.stop();
+  }
+
   function pararGravacao() {
+    pararAnalise();
+
     if (gravador && gravador.state !== 'inactive') {
       gravador.onstop = null;
       gravador.stop();
@@ -953,6 +1054,8 @@
     };
 
     gravador.onstop = () => {
+      pararAnalise();
+
       if (fluxoAudio) {
         fluxoAudio.getTracks().forEach(faixa => faixa.stop());
         fluxoAudio = null;
@@ -962,15 +1065,16 @@
     };
 
     gravador.start();
+    vigiarSilencio(fluxoAudio);
 
     falar.classList.add('ouvindo');
-    escuta.textContent = 'gravando… toque para parar';
+    escuta.textContent = 'gravando… fale';
     escuta.classList.add('on');
   }
 
   falar.addEventListener('click', () => {
     if (gravador && gravador.state === 'recording') {
-      gravador.stop();
+      encerrarGravacao();
       return;
     }
 
