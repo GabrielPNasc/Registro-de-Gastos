@@ -80,6 +80,6 @@ def transacao():
         usuario["id"],
         dados.get("descricao"),
         dados.get("valor"),
-        "saida",
+        "expense",
         dados.get("natureza"),
     )
