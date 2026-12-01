@@ -19,6 +19,14 @@ def _chave():
     return None
 
 
+def _cabecalhos(chave):
+    return {
+        "Authorization": "Bearer " + chave,
+        "User-Agent": "cifra/1.0",
+        "Accept": "application/json",
+    }
+
+
 def checar():
     chave = _chave()
 
@@ -27,7 +35,7 @@ def checar():
 
     pedido = urllib.request.Request(
         "https://api.groq.com/openai/v1/models",
-        headers={"Authorization": "Bearer " + chave},
+        headers=_cabecalhos(chave),
     )
 
     try:
@@ -68,7 +76,7 @@ def _enviar(modelo, audio, nome, tipo, chave):
         "https://api.groq.com/openai/v1/audio/transcriptions",
         data=corpo,
         headers={
-            "Authorization": "Bearer " + chave,
+            **_cabecalhos(chave),
             "Content-Type": "multipart/form-data; boundary=" + limite,
         },
         method="POST",
