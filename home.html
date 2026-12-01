@@ -802,16 +802,11 @@
 
   const iOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
-  let escutando = false;
-  let reconhecimento = null;
-  let textoFalado = '';
-  let textoParcial = '';
-  let tentativas = 0;
+  let gravador = null;
+  let fluxoAudio = null;
+  let partesAudio = [];
 
-  const textoTotal = () => (textoFalado + ' ' + textoParcial).trim();
-
-  const numeros = {
-    zero: 0, um: 1, uma: 1, dois: 2, duas: 2, três: 3, tres: 3, quatro: 4,
+  const numeros = {    zero: 0, um: 1, uma: 1, dois: 2, duas: 2, três: 3, tres: 3, quatro: 4,
     cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12,
     treze: 13, quatorze: 14, catorze: 14, quinze: 15, dezesseis: 16,
     dezessete: 17, dezoito: 18, dezenove: 19, vinte: 20, trinta: 30,
@@ -885,7 +880,7 @@
 
   function fechar() {
     sheet.classList.remove('open');
-    pararEscuta();
+    pararGravacao();
   }
 
   function abrirConfirmacao(texto, aviso) {
@@ -897,124 +892,89 @@
     if (!aviso && !iOS) campoDesc.focus();
   }
 
-  function pararEscuta() {
-    escutando = false;
+  function pararGravacao() {
+    if (gravador && gravador.state !== 'inactive') {
+      gravador.onstop = null;
+      gravador.stop();
+    }
+
+    if (fluxoAudio) {
+      fluxoAudio.getTracks().forEach(faixa => faixa.stop());
+      fluxoAudio = null;
+    }
+
     falar.classList.remove('ouvindo');
     escuta.classList.remove('on');
-
-    if (reconhecimento) {
-      reconhecimento.onend = null;
-      reconhecimento.onerror = null;
-      reconhecimento.onresult = null;
-
-      try { reconhecimento.stop(); } catch (erro) {}
-      try { reconhecimento.abort(); } catch (erro) {}
-
-      reconhecimento = null;
-    }
   }
 
-  function finalizarEscuta() {
-    const dito = textoTotal();
-
-    textoFalado = '';
-    textoParcial = '';
-    tentativas = 0;
-    pararEscuta();
-
-    if (dito) {
-      abrirConfirmacao(dito);
-      return;
-    }
-
-    abrirConfirmacao('', 'Não ouvi nada. Tente de novo ou digite abaixo.');
-  }
-
-  function iniciarEscuta() {
-    const Reconhecimento = window.SpeechRecognition || window.webkitSpeechRecognition;
-
-    if (!Reconhecimento) {
-      abrirConfirmacao('', 'Este navegador não ouve. Use o Safari ou digite abaixo.');
-      return;
-    }
-
-    const motor = new Reconhecimento();
-    motor.lang = 'pt-BR';
-    motor.continuous = !iOS;
-    motor.interimResults = true;
-    motor.maxAlternatives = 1;
-
-    reconhecimento = motor;
-    escutando = true;
-    falar.classList.add('ouvindo');
-    escuta.textContent = 'ouvindo…';
+  function enviarAudio(audio) {
+    escuta.textContent = 'transcrevendo…';
     escuta.classList.add('on');
 
-    motor.onresult = evento => {
-      let parcial = '';
+    const corpo = new FormData();
+    corpo.append('audio', audio, 'fala.' + (audio.type.includes('mp4') ? 'mp4' : 'webm'));
 
-      for (let i = evento.resultIndex; i < evento.results.length; i++) {
-        const parte = evento.results[i][0].transcript;
+    fetch('/api/transcribe', { method: 'POST', body: corpo })
+      .then(resposta => {
+        if (!resposta.ok) throw new Error('status ' + resposta.status);
+        return resposta.text();
+      })
+      .then(texto => {
+        falar.classList.remove('ouvindo');
+        escuta.classList.remove('on');
 
-        if (evento.results[i].isFinal) textoFalado += ' ' + parte;
-        else parcial += ' ' + parte;
-      }
+        const limpo = (texto || '').trim();
 
-      textoParcial = parcial;
-      escuta.textContent = textoTotal() || 'ouvindo…';
-    };
+        if (limpo) abrirConfirmacao(limpo);
+        else abrirConfirmacao('', 'Não entendi o áudio. Digite abaixo.');
+      })
+      .catch(() => {
+        falar.classList.remove('ouvindo');
+        escuta.classList.remove('on');
+        abrirConfirmacao('', 'Não deu para transcrever. Digite abaixo.');
+      });
+  }
 
-    motor.onerror = evento => {
-      if (evento.error === 'no-speech' || evento.error === 'aborted') return;
-
-      pararEscuta();
-
-      if (evento.error === 'not-allowed' || evento.error === 'service-not-allowed') {
-        abrirConfirmacao('', 'Libere o microfone e o ditado do iPhone. Digite abaixo.');
-      } else if (evento.error === 'audio-capture') {
-        abrirConfirmacao('', 'Nenhum microfone disponível. Digite abaixo.');
-      } else if (evento.error === 'network') {
-        abrirConfirmacao('', 'Sem conexão para ouvir. Digite abaixo.');
-      } else {
-        abrirConfirmacao('', 'Não deu para ouvir. Digite abaixo.');
-      }
-    };
-
-    motor.onend = () => {
-      if (!escutando) return;
-
-      if (textoTotal()) {
-        finalizarEscuta();
-        return;
-      }
-
-      if (tentativas < 3) {
-        tentativas++;
-        reconhecimento = null;
-        iniciarEscuta();
-        return;
-      }
-
-      finalizarEscuta();
-    };
-
+  async function comecarGravacao() {
     try {
-      motor.start();
+      fluxoAudio = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch (erro) {
-      finalizarEscuta();
+      abrirConfirmacao('', 'Microfone bloqueado. Libere nas permissões ou digite abaixo.');
+      return;
     }
+
+    const tipo = MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : 'audio/webm';
+
+    partesAudio = [];
+    gravador = new MediaRecorder(fluxoAudio, { mimeType: tipo });
+
+    gravador.ondataavailable = evento => {
+      if (evento.data.size) partesAudio.push(evento.data);
+    };
+
+    gravador.onstop = () => {
+      if (fluxoAudio) {
+        fluxoAudio.getTracks().forEach(faixa => faixa.stop());
+        fluxoAudio = null;
+      }
+
+      enviarAudio(new Blob(partesAudio, { type: tipo }));
+    };
+
+    gravador.start();
+
+    falar.classList.add('ouvindo');
+    escuta.textContent = 'gravando… toque para parar';
+    escuta.classList.add('on');
   }
 
   falar.addEventListener('click', () => {
-    if (escutando) {
-      finalizarEscuta();
+    if (gravador && gravador.state === 'recording') {
+      gravador.stop();
       return;
     }
 
-    textoFalado = '';
-    textoParcial = '';
-    tentativas = 0;
-    iniciarEscuta();
+    comecarGravacao();
   });
 
   botoesTipo.forEach(botao => {
@@ -1027,12 +987,16 @@
     evento.preventDefault();
 
     try {
+      const bruto = Number(campoValor.value.replace(',', '.'));
+      const valor = bruto > 0 ? bruto : valorDoTexto(campoDesc.value);
+      const descricao = bruto > 0 ? campoDesc.value.trim() : descricaoDoTexto(campoDesc.value);
+
       const resposta = await fetch('/api/transactions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          descricao: campoDesc.value.trim(),
-          valor: Number(campoValor.value.replace(',', '.')),
+          descricao: descricao,
+          valor: valor,
           natureza: tipoEscolhido
         })
       });

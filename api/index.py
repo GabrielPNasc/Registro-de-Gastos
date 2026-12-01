@@ -8,6 +8,7 @@ from register import cadastrar
 from login import entrar
 from db import conectar
 from transacions import transacoes
+from transcribe import transcrever
 
 app = Flask(__name__)
 
@@ -93,6 +94,33 @@ def listar():
         }
         for linha in linhas
     ])
+
+
+@app.post("/api/transcribe")
+def transcrever_audio():
+    usuario = sessao()
+
+    if not usuario:
+        return "Faça login", 401
+
+    arquivo = request.files.get("audio")
+
+    if not arquivo:
+        return "Áudio não enviado", 400
+
+    if (request.content_length or 0) > 25000000:
+        return "Áudio muito grande", 413
+
+    try:
+        texto = transcrever(
+            arquivo.read(),
+            arquivo.filename or "fala.mp4",
+            arquivo.mimetype or "audio/mp4",
+        )
+    except Exception:
+        return "Não foi possível transcrever", 502
+
+    return texto
 
 
 @app.post("/api/transactions")
