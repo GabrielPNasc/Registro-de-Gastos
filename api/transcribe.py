@@ -1,3 +1,10 @@
+"""Transcricao de audio no Groq e interpretacao do texto falado.
+
+Duas responsabilidades:
+  1. mandar o audio gravado no navegador para o Whisper (Groq);
+  2. transformar a frase transcrita em descricao, valor e natureza.
+"""
+
 import json
 import os
 import re
@@ -7,8 +14,10 @@ import urllib.error
 import urllib.request
 import uuid
 
+# Ordem de preferencia: o turbo e mais rapido e barato; o outro e reserva.
 MODELOS = ("whisper-large-v3-turbo", "whisper-large-v3")
 
+# Numeros escritos em portugues. Chaves sem acento: _sem_acento padroniza a entrada.
 NUMEROS = {
     "zero": 0, "um": 1, "uma": 1, "dois": 2, "duas": 2, "tres": 3, "quatro": 4,
     "cinco": 5, "seis": 6, "sete": 7, "oito": 8, "nove": 9, "dez": 10,
@@ -21,12 +30,14 @@ NUMEROS = {
     "novecentos": 900, "mil": 1000,
 }
 
+# Palavras que aparecem na fala mas nao sao o nome do gasto.
 RUIDO = {
     "gastei", "paguei", "comprei", "foi", "de", "do", "da", "no", "na", "em",
     "um", "uma", "reais", "real", "pila", "conto", "contos", "por", "para",
     "o", "a", "os", "as", "e", "com",
 }
 
+# Palavra-chave -> natureza provavel. A ordem e a prioridade de desempate.
 PISTAS = {
     "impulse": ["delivery", "ifood", "lanche", "cerveja", "bar", "pizza", "doce", "sorvete", "cinema", "role"],
     "fixed": ["aluguel", "luz", "agua", "internet", "condominio", "escola", "faculdade", "plano", "seguro"],
@@ -35,17 +46,34 @@ PISTAS = {
 
 
 def _sem_acento(texto):
+    """Devolve o texto em minusculas e sem acento, para comparacao.
+
+    NFD separa a letra do acento; a categoria "Mn" identifica os acentos,
+    que sao jogados fora. Assim "Tres" e "tres" casam com a mesma chave.
+    """
     decomposto = unicodedata.normalize("NFD", texto.lower())
 
     return "".join(letra for letra in decomposto if unicodedata.category(letra) != "Mn")
 
 
 def _palavras(texto):
+    """Gera as palavras do texto ja limpas: minusculas, sem pontuacao, sem acento.
+
+    Gerador para nao montar lista quando so se precisa percorrer uma vez.
+    texto None vira "" e resultaria em nada.
+    """
     for parte in (texto or "").lower().split():
         yield _sem_acento(parte.strip(string.punctuation))
 
 
 def valor_do_texto(texto):
+    """Extrai o valor em reais de uma frase falada.
+
+    Primeiro tenta digito ("45", "32,50"), que e mais confiavel.
+    Se nao houver, soma os numeros escritos ("quarenta e cinco" -> 45),
+    tratando "mil" como multiplicador ("mil e duzentos" -> 1200).
+    Sem nenhum numero, devolve 0.0 e o chamador decide o que fazer.
+    """
     achado = re.search(r"\d+(?:[.,]\d{1,2})?", texto or "")
 
     if achado:
@@ -64,6 +92,7 @@ def valor_do_texto(texto):
         achou = True
 
         if numero == 1000:
+            # "dois mil" = 2 * 1000; "mil" sozinho = (0 or 1) * 1000.
             total += (atual or 1) * 1000
             atual = 0
         else:
@@ -73,6 +102,11 @@ def valor_do_texto(texto):
 
 
 def descricao_do_texto(texto):
+    """Extrai o nome do gasto, descartando numero, ruido e digito.
+
+    "gastei 45 no mercado" -> "mercado". Se tudo for descartado, usa
+    "lancamento" porque a coluna description aceita nulo, mas vazio fica feio na tela.
+    """
     palavras = []
 
     for palavra in _palavras(texto):
@@ -88,6 +122,11 @@ def descricao_do_texto(texto):
 
 
 def natureza_do_texto(texto):
+    """Classifica o gasto em fixed, variable ou impulse por palavra-chave.
+
+    Compara por trecho, entao "pizzaria" tambem casa com "pizza".
+    Sem pista nenhuma, assume variable, que e o caso mais comum.
+    """
     limpo = _sem_acento(texto or "")
 
     for tipo, pistas in PISTAS.items():
@@ -98,6 +137,7 @@ def natureza_do_texto(texto):
 
 
 def interpretar(texto):
+    """Junta as tres leituras da frase em um dicionario pronto para o JSON."""
     texto = (texto or "").strip()
 
     return {
@@ -106,10 +146,16 @@ def interpretar(texto):
         "natureza": natureza_do_texto(texto),
     }
 
+
+# Nomes aceitos para a chave, absorvendo como ela pode ter sido criada na Vercel.
 NOMES_DA_CHAVE = ("GROQ_API_KEY", "GROQ_SECRET_KEY", "GROSECRET_KEY", "GROQ_KEY")
 
 
 def _chave():
+    """Le a chave do Groq do ambiente, ou None se nenhuma variavel existir.
+
+    strip() remove espaco ou quebra de linha que vem junto no copiar/colar.
+    """
     for nome in NOMES_DA_CHAVE:
         valor = os.environ.get(nome)
 
@@ -120,6 +166,11 @@ def _chave():
 
 
 def _cabecalhos(chave):
+    """Cabecalhos HTTP da chamada ao Groq.
+
+    O User-Agent proprio e obrigatorio: o padrao do urllib (Python-urllib/3.x)
+    e bloqueado pela borda do Groq com 403, antes mesmo de validar a chave.
+    """
     return {
         "Authorization": "Bearer " + chave,
         "User-Agent": "cifra/1.0",
@@ -128,6 +179,13 @@ def _cabecalhos(chave):
 
 
 def _enviar(modelo, audio, nome, tipo, chave):
+    """Faz o POST multipart com o audio e devolve o texto transcrito.
+
+    O multipart e montado na mao para nao depender de biblioteca externa.
+    Cada campo tem: "--boundary", cabecalho, linha vazia, valor, quebra.
+    O arquivo vai com filename (o Groq deduz o formato pela extensao) e
+    os bytes crus, sem encode. O "--boundary--" fecha o corpo.
+    """
     limite = "cifra" + uuid.uuid4().hex
     corpo = b""
 
@@ -167,6 +225,13 @@ def _enviar(modelo, audio, nome, tipo, chave):
 
 
 def transcrever(audio, nome, tipo):
+    """Transcreve o audio tentando os modelos em ordem.
+
+    Sem chave, falha antes de gastar requisicao. So troca de modelo quando
+    o Groq recusa o proprio modelo; erro de chave, cota ou rede nao melhora
+    com outro modelo, entao aborta. Todo erro vira ValueError generico para
+    a rota responder 502 sem expor detalhe ao navegador.
+    """
     chave = _chave()
 
     if not chave:

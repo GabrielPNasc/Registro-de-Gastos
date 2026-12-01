@@ -1,8 +1,16 @@
+"""API do cifra: sessao, login, cadastro, lancamentos e transcricao.
+
+Na Vercel, tudo que nao e arquivo estatico cai nesta funcao (ver vercel.json).
+"""
+
 import os
 import sys
+
+# A pasta api/ nao e pacote Python; sem isso, "from db import conectar" falha.
 sys.path.insert(0, os.path.dirname(__file__))
 
 from flask import Flask, request, redirect, send_file, jsonify
+from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 from register import cadastrar
 from login import entrar
@@ -12,20 +20,28 @@ from transcribe import transcrever, interpretar, valor_do_texto, natureza_do_tex
 
 app = Flask(__name__)
 
-
-
-import os
-from itsdangerous import BadSignature, URLSafeTimedSerializer
-
+# Assina o cookie de sessao com a chave que vem do ambiente da Vercel.
 serializador = URLSafeTimedSerializer(os.environ["SECRET_KEY"])
+
+# Sete dias, em segundos. Usado na validacao e na criacao do cookie.
+SEMANA = 604800
 
 
 def sessao():
+    """Quem esta logado nesta requisicao, ou None.
+
+    Le o cookie "sessao", confere a assinatura e a idade. Cookie adulterado,
+    expirado ou assinado com outra chave cai em BadSignature e vira None.
+    E a unica fonte de identidade do sistema: nenhuma rota aceita user_id
+    vindo do navegador.
+    """
     token = request.cookies.get("sessao")
+
     if not token:
         return None
+
     try:
-        return serializador.loads(token, max_age=604800)
+        return serializador.loads(token, max_age=SEMANA)
     except BadSignature:
         return None
 
@@ -33,13 +49,20 @@ def sessao():
 @app.get("/home")
 @app.get("/home.html")
 def home():
+    """Entrega a home apenas para quem tem sessao.
+
+    Sem sessao, redireciona para o login: impede abrir /home.html pela barra
+    de endereco. O arquivo precisa viajar no bundle da funcao (includeFiles
+    no vercel.json), por isso e lido do disco em vez de servido pela CDN.
+    """
     if not sessao():
         return redirect("/")
     return send_file(app.root_path + "/../home.html")
 
-    
+
 @app.post("/api/auth/register")
 def registrar():
+    """Cadastro. Validacao e hash de senha ficam em cadastrar()."""
     dados = request.get_json() or {}
     try:
         return cadastrar(dados.get("nome"), dados.get("email"), dados.get("senha"))
@@ -49,6 +72,12 @@ def registrar():
 
 @app.post("/api/auth/login")
 def login():
+    """Autentica e grava o cookie de sessao.
+
+    E-mail normalizado para casar com o cadastro. A comparacao da senha e
+    feita em entrar() com bcrypt, contra o hash guardado. E-mail inexistente
+    recebe a mesma resposta de senha errada, para nao revelar cadastro.
+    """
     dados = request.get_json() or {}
     email = (dados.get("email") or "").strip().lower()
 
@@ -65,11 +94,21 @@ def login():
         return "E-mail ou senha inválidos", 401
 
     resposta = app.make_response("ok")
-    resposta.set_cookie("sessao", serializador.dumps({"id": linha["id"]}), httponly=True, samesite="Lax", max_age=604800)
+    # httponly: JavaScript nao le o cookie. samesite Lax: nao viaja de outro site.
+    resposta.set_cookie("sessao", serializador.dumps({"id": linha["id"]}), httponly=True, samesite="Lax", max_age=SEMANA)
     return resposta
+
 
 @app.get("/api/transactions")
 def listar():
+    """Devolve os lancamentos do usuario e os totais ja somados.
+
+    Duas consultas: a lista completa (para a tela) e o agregado por tipo e
+    natureza (para o resumo e o donut). Somar no Postgres evita baixar tudo
+    e somar no celular. Decimal do banco vira float para poder virar JSON.
+    naturezas nasce com as tres chaves zeradas para o front nunca receber
+    undefined.
+    """
     usuario = sessao()
 
     if not usuario:
@@ -127,6 +166,15 @@ def listar():
 
 @app.post("/api/transcribe")
 def transcrever_audio():
+    """Recebe o audio, transcreve no Groq e devolve os campos ja interpretados.
+
+    Quatro barreiras antes de gastar cota: sessao (401), arquivo presente
+    (400), tamanho (413) e texto vazio (502). Qualquer falha vira 502 com
+    mensagem generica; o motivo real vai para o log da Vercel.
+
+    filename e mimetype importam: o Groq deduz o formato do audio pela
+    extensao. Os "or" cobrem navegador que nao envie esses dados.
+    """
     usuario = sessao()
 
     if not usuario:
@@ -152,11 +200,19 @@ def transcrever_audio():
     if not texto:
         return "Transcrição indisponível", 502
 
+    # O ** espalha descricao, valor e natureza dentro da mesma resposta.
     return jsonify({"texto": texto, **interpretar(texto)})
 
 
 @app.post("/api/transactions")
 def transacao():
+    """Grava um lancamento resolvendo no servidor o que o navegador nao mandar.
+
+    Se o valor chega vazio ou invalido, tenta extrair da descricao. Continua
+    sem valor, responde 400 em vez de estourar no banco (amount > 0).
+    Natureza fora dos tres valores permitidos e deduzida do texto.
+    O type e sempre "expense": nao existe entrada de receita no front.
+    """
     dados = request.get_json() or {}
 
     usuario = sessao()
