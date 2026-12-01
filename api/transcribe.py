@@ -14,8 +14,17 @@ import urllib.error
 import urllib.request
 import uuid
 
-# Ordem de preferencia: o turbo e mais rapido e barato; o outro e reserva.
-MODELOS = ("whisper-large-v3-turbo", "whisper-large-v3")
+# Ordem de preferencia: precisao primeiro. O turbo e mais rapido, mas erra
+# mais numero e palavra parecida ("cem" x "sem") em portugues.
+MODELOS = ("whisper-large-v3", "whisper-large-v3-turbo")
+
+# Frase de apoio enviada ao Whisper. Enviesa o modelo para o vocabulario de
+# gastos e para escrever numero por extenso do jeito que o parser entende.
+CONTEXTO = (
+    "Registro de gastos em portugues do Brasil. "
+    "Exemplos de frases: gastei cem reais no mercado; paguei trinta e cinco "
+    "no onibus; recebi mil e duzentos de salario; comprei um lanche por quinze reais."
+)
 
 # Numeros escritos em portugues. Chaves sem acento: _sem_acento padroniza a entrada.
 NUMEROS = {
@@ -232,6 +241,8 @@ def _enviar(modelo, audio, nome, tipo, chave):
         ("model", modelo),
         ("language", "pt"),
         ("response_format", "json"),
+        ("temperature", "0"),
+        ("prompt", CONTEXTO),
     ):
         corpo += (
             f"--{limite}\r\n"
