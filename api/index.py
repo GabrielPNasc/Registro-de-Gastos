@@ -7,9 +7,28 @@ from flask import Flask, request
 from register import cadastrar
 from login import entrar
 from db import conectar
+from transacions import transacoes
 
 app = Flask(__name__)
 
+
+
+import os
+from itsdangerous import BadSignature, URLSafeTimedSerializer
+
+serializador = URLSafeTimedSerializer(os.environ["SECRET_KEY"])
+
+
+def sessao():
+    token = request.cookies.get("sessao")
+    if not token:
+        return None
+    try:
+        return serializador.loads(token, max_age=604800)
+    except BadSignature:
+        return None
+
+    
 @app.post("/api/auth/register")
 def registrar():
     dados = request.get_json() or {}
@@ -36,4 +55,23 @@ def login():
     if not ok:
         return "E-mail ou senha inválidos", 401
 
-    return "ok"
+    resposta = app.make_response("ok")
+    resposta.set_cookie("sessao", serializador.dumps({"id": linha["id"]}), httponly=True, samesite="Lax", max_age=604800)
+    return resposta
+
+@app.post("/api/transactions")
+def transacao():
+    dados = request.get_json() or {}
+
+    usuario = sessao()
+
+    if not usuario:
+        return "Faça login", 401
+
+    return transacoes(
+        usuario["id"],
+        dados.get("descricao"),
+        dados.get("valor"),
+        "saida",
+        dados.get("natureza"),
+    )

@@ -635,9 +635,9 @@
       <div class="campo">
         <label>natureza</label>
         <div class="natureza" id="natureza">
-          <button type="button" data-tipo="fixo">fixo</button>
-          <button type="button" data-tipo="variável">variável</button>
-          <button type="button" data-tipo="atoa">à toa</button>
+          <button type="button" data-tipo="fixed">fixo</button>
+          <button type="button" data-tipo="variable">variável</button>
+          <button type="button" data-tipo="impulse">à toa</button>
         </div>
       </div>
 
@@ -736,7 +736,7 @@
   const campoValor = document.getElementById('valor');
   const botoesTipo = document.querySelectorAll('#natureza button');
 
-  let tipoEscolhido = 'variável';
+  let tipoEscolhido = 'variable';
 
   const numeros = {
     zero: 0, um: 1, uma: 1, dois: 2, duas: 2, três: 3, tres: 3, quatro: 4,
@@ -756,9 +756,9 @@
   ];
 
   const pistas = {
-    atoa: ['delivery', 'ifood', 'lanche', 'cerveja', 'bar', 'pizza', 'doce', 'sorvete', 'cinema', 'role'],
-    fixo: ['aluguel', 'luz', 'agua', 'internet', 'condominio', 'escola', 'faculdade', 'plano', 'seguro'],
-    'variável': ['uber', 'onibus', 'metro', 'gasolina', 'combustivel', 'mercado', 'farmacia']
+    impulse: ['delivery', 'ifood', 'lanche', 'cerveja', 'bar', 'pizza', 'doce', 'sorvete', 'cinema', 'role'],
+    fixed: ['aluguel', 'luz', 'agua', 'internet', 'condominio', 'escola', 'faculdade', 'plano', 'seguro'],
+    variable: ['uber', 'onibus', 'metro', 'gasolina', 'combustivel', 'mercado', 'farmacia']
   };
 
   function valorDoTexto(texto) {
@@ -803,7 +803,7 @@
       if (pistas[tipo].some(pista => limpo.includes(pista))) return tipo;
     }
 
-    return 'variável';
+    return 'variable';
   }
 
   function marcarTipo(tipo) {
@@ -857,24 +857,23 @@
 
   document.getElementById('cancelar').addEventListener('click', fechar);
 
-  form.addEventListener('submit', evento => {
+  form.addEventListener('submit', async evento => {
     evento.preventDefault();
 
-    const valor = Number(campoValor.value.replace(/\./g, '').replace(',', '.')) || 0;
-    const descricao = campoDesc.value.trim() || 'lançamento';
-    const hoje = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '');
-    const escapar = texto => texto.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const resposta = await fetch('/api/transactions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        descricao: campoDesc.value.trim(),
+        valor: Number(campoValor.value.replace(',', '.')),
+        natureza: tipoEscolhido
+      })
+    });
 
-    const li = document.createElement('li');
-    li.innerHTML = `
-      <span class="ico">${escapar(descricao.charAt(0).toUpperCase())}</span>
-      <span class="desc">
-        <strong>${escapar(descricao)}</strong>
-        <span>${tipoEscolhido} · ${hoje}</span>
-      </span>
-      <span class="val out">-${brl(valor)}</span>
-    `;
-    lista.prepend(li);
+    if (!resposta.ok) {
+      ouvido.textContent = await resposta.text();
+      return;
+    }
 
     fechar();
   });
