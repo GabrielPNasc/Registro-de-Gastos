@@ -1,7 +1,13 @@
 {
+  "functions": {
+    "api/index.py": {
+      "includeFiles": "home.html"
+    }
+  },
   "rewrites": [
     { "source": "/cadastro", "destination": "/cadastro.html" },
-    { "source": "/home", "destination": "/home.html" },
+    { "source": "/home", "destination": "/api/index" },
+    { "source": "/home.html", "destination": "/api/index" },
     { "source": "/api/(.*)", "destination": "/api/index" }
   ]
 }

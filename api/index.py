@@ -2,7 +2,7 @@ import os
 import sys
 sys.path.insert(0, os.path.dirname(__file__))
 
-from flask import Flask, request
+from flask import Flask, request, redirect, send_file
 
 from register import cadastrar
 from login import entrar
@@ -27,6 +27,14 @@ def sessao():
         return serializador.loads(token, max_age=604800)
     except BadSignature:
         return None
+
+
+@app.get("/home")
+@app.get("/home.html")
+def home():
+    if not sessao():
+        return redirect("/")
+    return send_file(app.root_path + "/../home.html")
 
     
 @app.post("/api/auth/register")

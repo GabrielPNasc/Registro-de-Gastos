@@ -860,22 +860,26 @@
   form.addEventListener('submit', async evento => {
     evento.preventDefault();
 
-    const resposta = await fetch('/api/transactions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        descricao: campoDesc.value.trim(),
-        valor: Number(campoValor.value.replace(',', '.')),
-        natureza: tipoEscolhido
-      })
-    });
+    try {
+      const resposta = await fetch('/api/transactions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          descricao: campoDesc.value.trim(),
+          valor: Number(campoValor.value.replace(',', '.')),
+          natureza: tipoEscolhido
+        })
+      });
 
-    if (!resposta.ok) {
-      ouvido.textContent = await resposta.text();
-      return;
+      if (!resposta.ok) {
+        ouvido.textContent = await resposta.text();
+        return;
+      }
+
+      fechar();
+    } catch (erro) {
+      ouvido.textContent = 'Falha de rede: ' + erro.message;
     }
-
-    fechar();
   });
 </script>
 </body>
