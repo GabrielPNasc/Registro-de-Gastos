@@ -8,7 +8,7 @@ from register import cadastrar
 from login import entrar
 from db import conectar
 from transacions import transacoes
-from transcribe import transcrever, checar, testar_audio
+from transcribe import transcrever, checar
 
 app = Flask(__name__)
 
@@ -99,11 +99,6 @@ def listar():
 @app.get("/api/transcribe/status")
 def transcrever_status():
     return checar()
-
-
-@app.get("/api/transcribe/teste")
-def transcrever_teste():
-    return testar_audio()
 
 
 @app.post("/api/transcribe")

@@ -27,29 +27,6 @@ def _cabecalhos(chave):
     }
 
 
-def amostra():
-    import io
-    import wave
-
-    buffer = io.BytesIO()
-
-    with wave.open(buffer, "wb") as arquivo:
-        arquivo.setnchannels(1)
-        arquivo.setsampwidth(2)
-        arquivo.setframerate(16000)
-        arquivo.writeframes(b"\x00\x00" * 16000)
-
-    return buffer.getvalue()
-
-
-def testar_audio():
-    try:
-        texto = transcrever(amostra(), "teste.wav", "audio/wav")
-        return "audio ok"
-    except Exception:
-        return "audio falhou"
-
-
 def checar():
     chave = _chave()
 
