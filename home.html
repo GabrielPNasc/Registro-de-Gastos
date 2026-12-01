@@ -769,6 +769,13 @@
 
   let tipoEscolhido = 'variable';
 
+  const iOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+  let escutando = false;
+  let reconhecimento = null;
+  let textoFalado = '';
+  let tentativas = 0;
+
   const numeros = {
     zero: 0, um: 1, uma: 1, dois: 2, duas: 2, três: 3, tres: 3, quatro: 4,
     cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12,
@@ -844,42 +851,137 @@
 
   function fechar() {
     sheet.classList.remove('open');
+    pararEscuta();
   }
 
-  function abrirConfirmacao(texto) {
-    ouvido.textContent = texto ? `“${texto}”` : 'Digite os dados do lançamento.';
+  function abrirConfirmacao(texto, aviso) {
+    ouvido.textContent = aviso || (texto ? `“${texto}”` : 'Digite os dados do lançamento.');
     campoDesc.value = descricaoDoTexto(texto);
     campoValor.value = valorDoTexto(texto).toFixed(2).replace('.', ',');
     marcarTipo(tipoDoTexto(texto));
     sheet.classList.add('open');
-    campoDesc.focus();
+    if (!aviso && !iOS) campoDesc.focus();
   }
 
-  falar.addEventListener('click', () => {
-    const Reconhecimento = window.SpeechRecognition || window.webkitSpeechRecognition;
+  function pararEscuta() {
+    escutando = false;
+    falar.classList.remove('ouvindo');
 
-    if (!Reconhecimento) {
-      abrirConfirmacao('');
+    if (reconhecimento) {
+      reconhecimento.onend = null;
+      reconhecimento.onerror = null;
+      reconhecimento.onresult = null;
+
+      try { reconhecimento.stop(); } catch (erro) {}
+      try { reconhecimento.abort(); } catch (erro) {}
+
+      reconhecimento = null;
+    }
+  }
+
+  function finalizarEscuta() {
+    const dito = textoFalado.trim();
+
+    textoFalado = '';
+    tentativas = 0;
+    pararEscuta();
+
+    if (dito) {
+      abrirConfirmacao(dito);
       return;
     }
 
-    const reconhecimento = new Reconhecimento();
-    reconhecimento.lang = 'pt-BR';
-    reconhecimento.continuous = false;
-    reconhecimento.interimResults = false;
+    abrirConfirmacao('', 'Não ouvi nada. Tente de novo ou digite abaixo.');
+  }
 
-    reconhecimento.onstart = () => falar.classList.add('ouvindo');
-    reconhecimento.onend = () => falar.classList.remove('ouvindo');
+  function iniciarEscuta() {
+    const Reconhecimento = window.SpeechRecognition || window.webkitSpeechRecognition;
 
-    reconhecimento.onerror = () => {
-      falar.classList.remove('ouvindo');
-      abrirConfirmacao('');
-      ouvido.textContent = 'Não deu para ouvir. Digite abaixo.';
+    if (!Reconhecimento) {
+      abrirConfirmacao('', 'Este navegador não ouve. Use o Safari ou digite abaixo.');
+      return;
+    }
+
+    const motor = new Reconhecimento();
+    motor.lang = 'pt-BR';
+    motor.continuous = true;
+    motor.interimResults = true;
+    motor.maxAlternatives = 1;
+
+    reconhecimento = motor;
+    escutando = true;
+    falar.classList.add('ouvindo');
+
+    abrirConfirmacao('', 'ouvindo… fale agora');
+
+    motor.onresult = evento => {
+      let parcial = '';
+
+      for (let i = evento.resultIndex; i < evento.results.length; i++) {
+        const parte = evento.results[i][0].transcript;
+
+        if (evento.results[i].isFinal) textoFalado += ' ' + parte;
+        else parcial += parte;
+      }
+
+      ouvido.textContent = (textoFalado + ' ' + parcial).trim() || 'ouvindo… fale agora';
     };
 
-    reconhecimento.onresult = evento => abrirConfirmacao(evento.results[0][0].transcript);
+    motor.onerror = evento => {
+      if (evento.error === 'no-speech' || evento.error === 'aborted') return;
 
-    reconhecimento.start();
+      pararEscuta();
+
+      if (evento.error === 'not-allowed' || evento.error === 'service-not-allowed') {
+        abrirConfirmacao('', 'Libere o microfone e o ditado do iPhone. Digite abaixo.');
+      } else if (evento.error === 'audio-capture') {
+        abrirConfirmacao('', 'Nenhum microfone disponível. Digite abaixo.');
+      } else if (evento.error === 'network') {
+        abrirConfirmacao('', 'Sem conexão para ouvir. Digite abaixo.');
+      } else {
+        abrirConfirmacao('', 'Não deu para ouvir. Digite abaixo.');
+      }
+    };
+
+    motor.onend = () => {
+      if (!escutando) return;
+
+      if (textoFalado.trim()) {
+        finalizarEscuta();
+        return;
+      }
+
+      if (tentativas < 3) {
+        tentativas++;
+
+        try {
+          motor.start();
+        } catch (erro) {
+          finalizarEscuta();
+        }
+
+        return;
+      }
+
+      finalizarEscuta();
+    };
+
+    try {
+      motor.start();
+    } catch (erro) {
+      finalizarEscuta();
+    }
+  }
+
+  falar.addEventListener('click', () => {
+    if (escutando) {
+      finalizarEscuta();
+      return;
+    }
+
+    textoFalado = '';
+    tentativas = 0;
+    iniciarEscuta();
   });
 
   botoesTipo.forEach(botao => {
