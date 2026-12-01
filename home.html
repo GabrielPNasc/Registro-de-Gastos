@@ -404,6 +404,118 @@
     .balance .value { font-size: 40px; }
   }
 
+  .fab.ouvindo {
+    background: var(--chart-impulse);
+    animation: pulso 1.2s ease-in-out infinite;
+  }
+
+  @keyframes pulso {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(255,107,74,.45); }
+    50%      { box-shadow: 0 0 0 14px rgba(255,107,74,0); }
+  }
+
+  .sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: none;
+    place-items: center;
+    padding: 18px;
+    background: rgba(0,0,0,.62);
+    backdrop-filter: blur(6px);
+  }
+  .sheet.open { display: grid; }
+
+  .card {
+    width: 100%;
+    max-width: 330px;
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    padding: 18px;
+    display: grid;
+    gap: 14px;
+    animation: surge .24s var(--ease);
+  }
+
+  @keyframes surge {
+    from { opacity: 0; transform: scale(.94) translateY(8px); }
+    to   { opacity: 1; transform: none; }
+  }
+
+  .card h3 {
+    font-size: 11.5px;
+    font-weight: 500;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--text-3);
+  }
+
+  .ouvido {
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--text-2);
+  }
+
+  .campo { display: grid; gap: 6px; }
+
+  .campo label {
+    font-size: 10.5px;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    color: var(--text-3);
+  }
+
+  .campo input {
+    width: 100%;
+    padding: 11px 12px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 15px;
+  }
+  .campo input:focus { outline: none; border-color: var(--line-strong); }
+
+  .natureza { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+
+  .natureza button {
+    padding: 9px 0;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    color: var(--text-2);
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    transition: color .2s ease, background .2s ease, border-color .2s ease;
+  }
+  .natureza button.on {
+    background: var(--text);
+    border-color: var(--text);
+    color: #080808;
+  }
+
+  .acoes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  .acoes button {
+    padding: 11px 0;
+    background: transparent;
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+    color: var(--text-2);
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .acoes .ok {
+    background: var(--text);
+    border-color: var(--text);
+    color: #080808;
+    font-weight: 600;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
       animation-duration: .001ms !important;
@@ -491,8 +603,8 @@
         <svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>
         relatório
       </a>
-      <button class="fab" aria-label="Novo lançamento">
-        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      <button class="fab" id="falar" aria-label="Falar lançamento">
+        <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
       </button>
       <a class="tab" href="#">
         <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 9h8M8 13h5"/></svg>
@@ -504,6 +616,37 @@
       </a>
     </div>
   </nav>
+
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Confirmar lançamento">
+    <form class="card" id="confirmacao">
+      <h3>confira</h3>
+      <p class="ouvido" id="ouvido"></p>
+
+      <div class="campo">
+        <label for="desc">descrição</label>
+        <input id="desc" type="text" autocomplete="off" />
+      </div>
+
+      <div class="campo">
+        <label for="valor">valor</label>
+        <input id="valor" type="text" inputmode="decimal" autocomplete="off" />
+      </div>
+
+      <div class="campo">
+        <label>natureza</label>
+        <div class="natureza" id="natureza">
+          <button type="button" data-tipo="fixo">fixo</button>
+          <button type="button" data-tipo="variável">variável</button>
+          <button type="button" data-tipo="atoa">à toa</button>
+        </div>
+      </div>
+
+      <div class="acoes">
+        <button type="button" id="cancelar">cancelar</button>
+        <button type="submit" class="ok">confirmar</button>
+      </div>
+    </form>
+  </div>
 
 <script>
   const dados = {
@@ -584,6 +727,156 @@
       <span class="val ${entrada ? 'in' : 'out'}">${entrada ? '+' : ''}${brl(item.valor)}</span>
     `;
     lista.appendChild(li);
+  });
+  const falar = document.getElementById('falar');
+  const sheet = document.getElementById('sheet');
+  const form = document.getElementById('confirmacao');
+  const ouvido = document.getElementById('ouvido');
+  const campoDesc = document.getElementById('desc');
+  const campoValor = document.getElementById('valor');
+  const botoesTipo = document.querySelectorAll('#natureza button');
+
+  let tipoEscolhido = 'variável';
+
+  const numeros = {
+    zero: 0, um: 1, uma: 1, dois: 2, duas: 2, três: 3, tres: 3, quatro: 4,
+    cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12,
+    treze: 13, quatorze: 14, catorze: 14, quinze: 15, dezesseis: 16,
+    dezessete: 17, dezoito: 18, dezenove: 19, vinte: 20, trinta: 30,
+    quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80,
+    noventa: 90, cem: 100, cento: 100, duzentos: 200, trezentos: 300,
+    quatrocentos: 400, quinhentos: 500, seiscentos: 600, setecentos: 700,
+    oitocentos: 800, novecentos: 900, mil: 1000
+  };
+
+  const ruido = [
+    'gastei', 'paguei', 'comprei', 'foi', 'de', 'do', 'da', 'no', 'na', 'em',
+    'um', 'uma', 'reais', 'real', 'pila', 'conto', 'contos', 'por', 'para',
+    'o', 'a', 'os', 'as', 'e', 'com'
+  ];
+
+  const pistas = {
+    atoa: ['delivery', 'ifood', 'lanche', 'cerveja', 'bar', 'pizza', 'doce', 'sorvete', 'cinema', 'role'],
+    fixo: ['aluguel', 'luz', 'agua', 'internet', 'condominio', 'escola', 'faculdade', 'plano', 'seguro'],
+    'variável': ['uber', 'onibus', 'metro', 'gasolina', 'combustivel', 'mercado', 'farmacia']
+  };
+
+  function valorDoTexto(texto) {
+    const achado = texto.match(/\d+(?:[.,]\d{1,2})?/);
+
+    if (achado) return Number(achado[0].replace(',', '.'));
+
+    let total = 0;
+    let atual = 0;
+    let achou = false;
+
+    texto.split(/\s+/).forEach(palavra => {
+      const numero = numeros[palavra];
+
+      if (numero === undefined) return;
+
+      achou = true;
+
+      if (numero === 1000) {
+        total += (atual || 1) * 1000;
+        atual = 0;
+      } else {
+        atual += numero;
+      }
+    });
+
+    return achou ? total + atual : 0;
+  }
+
+  function descricaoDoTexto(texto) {
+    const palavras = texto
+      .split(/\s+/)
+      .filter(p => p && numeros[p] === undefined && !ruido.includes(p) && !/^\d/.test(p));
+
+    return palavras.join(' ') || 'lançamento';
+  }
+
+  function tipoDoTexto(texto) {
+    const limpo = texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+    for (const tipo in pistas) {
+      if (pistas[tipo].some(pista => limpo.includes(pista))) return tipo;
+    }
+
+    return 'variável';
+  }
+
+  function marcarTipo(tipo) {
+    tipoEscolhido = tipo;
+    botoesTipo.forEach(botao => botao.classList.toggle('on', botao.dataset.tipo === tipo));
+  }
+
+  function fechar() {
+    sheet.classList.remove('open');
+  }
+
+  function abrirConfirmacao(texto) {
+    ouvido.textContent = texto ? `“${texto}”` : 'Digite os dados do lançamento.';
+    campoDesc.value = descricaoDoTexto(texto);
+    campoValor.value = valorDoTexto(texto).toFixed(2).replace('.', ',');
+    marcarTipo(tipoDoTexto(texto));
+    sheet.classList.add('open');
+    campoDesc.focus();
+  }
+
+  falar.addEventListener('click', () => {
+    const Reconhecimento = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    if (!Reconhecimento) {
+      abrirConfirmacao('');
+      return;
+    }
+
+    const reconhecimento = new Reconhecimento();
+    reconhecimento.lang = 'pt-BR';
+    reconhecimento.continuous = false;
+    reconhecimento.interimResults = false;
+
+    reconhecimento.onstart = () => falar.classList.add('ouvindo');
+    reconhecimento.onend = () => falar.classList.remove('ouvindo');
+
+    reconhecimento.onerror = () => {
+      falar.classList.remove('ouvindo');
+      abrirConfirmacao('');
+      ouvido.textContent = 'Não deu para ouvir. Digite abaixo.';
+    };
+
+    reconhecimento.onresult = evento => abrirConfirmacao(evento.results[0][0].transcript);
+
+    reconhecimento.start();
+  });
+
+  botoesTipo.forEach(botao => {
+    botao.addEventListener('click', () => marcarTipo(botao.dataset.tipo));
+  });
+
+  document.getElementById('cancelar').addEventListener('click', fechar);
+
+  form.addEventListener('submit', evento => {
+    evento.preventDefault();
+
+    const valor = Number(campoValor.value.replace(/\./g, '').replace(',', '.')) || 0;
+    const descricao = campoDesc.value.trim() || 'lançamento';
+    const hoje = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '');
+    const escapar = texto => texto.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+    const li = document.createElement('li');
+    li.innerHTML = `
+      <span class="ico">${escapar(descricao.charAt(0).toUpperCase())}</span>
+      <span class="desc">
+        <strong>${escapar(descricao)}</strong>
+        <span>${tipoEscolhido} · ${hoje}</span>
+      </span>
+      <span class="val out">-${brl(valor)}</span>
+    `;
+    lista.prepend(li);
+
+    fechar();
   });
 </script>
 </body>
