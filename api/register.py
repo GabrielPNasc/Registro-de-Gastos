@@ -1,6 +1,6 @@
 import re
 import bcrypt
-from api.db import conectar
+from db import conectar
 
 
 def cadastrar(nome, email, senha):
