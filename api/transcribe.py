@@ -1,15 +1,52 @@
 import json
 import os
+import urllib.error
 import urllib.request
 import uuid
 
+MODELOS = ("whisper-large-v3-turbo", "whisper-large-v3")
 
-def transcrever(audio, nome, tipo):
+NOMES_DA_CHAVE = ("GROQ_API_KEY", "GROQ_SECRET_KEY", "GROSECRET_KEY", "GROQ_KEY")
+
+
+def _chave():
+    for nome in NOMES_DA_CHAVE:
+        valor = os.environ.get(nome)
+
+        if valor:
+            return valor.strip()
+
+    return None
+
+
+def checar():
+    chave = _chave()
+
+    if not chave:
+        return "chave ausente"
+
+    pedido = urllib.request.Request(
+        "https://api.groq.com/openai/v1/models",
+        headers={"Authorization": "Bearer " + chave},
+    )
+
+    try:
+        with urllib.request.urlopen(pedido, timeout=15) as resposta:
+            return "chave valida"
+    except urllib.error.HTTPError as erro:
+        print("checagem: groq", erro.code)
+        return "chave recusada " + str(erro.code)
+    except Exception as erro:
+        print("checagem:", type(erro).__name__)
+        return "sem acesso a groq"
+
+
+def _enviar(modelo, audio, nome, tipo, chave):
     limite = "cifra" + uuid.uuid4().hex
     corpo = b""
 
     for campo, valor in (
-        ("model", "whisper-large-v3-turbo"),
+        ("model", modelo),
         ("language", "pt"),
         ("response_format", "json"),
     ):
@@ -31,7 +68,7 @@ def transcrever(audio, nome, tipo):
         "https://api.groq.com/openai/v1/audio/transcriptions",
         data=corpo,
         headers={
-            "Authorization": "Bearer " + os.environ["GROQ_API_KEY"],
+            "Authorization": "Bearer " + chave,
             "Content-Type": "multipart/form-data; boundary=" + limite,
         },
         method="POST",
@@ -41,3 +78,28 @@ def transcrever(audio, nome, tipo):
         dados = json.loads(resposta.read().decode("utf-8"))
 
     return (dados.get("text") or "").strip()
+
+
+def transcrever(audio, nome, tipo):
+    chave = _chave()
+
+    if not chave:
+        print("transcricao: nenhuma variavel com a chave do Groq")
+        raise ValueError("configuracao")
+
+    for modelo in MODELOS:
+        try:
+            return _enviar(modelo, audio, nome, tipo, chave)
+        except urllib.error.HTTPError as erro:
+            detalhe = erro.read().decode("utf-8", "ignore")
+            print("transcricao:", modelo, erro.code, detalhe[:300])
+
+            if erro.code == 400 and "model" in detalhe:
+                continue
+
+            raise ValueError("groq")
+        except Exception as erro:
+            print("transcricao:", modelo, type(erro).__name__, str(erro)[:200])
+            raise ValueError("groq")
+
+    raise ValueError("groq")

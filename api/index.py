@@ -8,7 +8,7 @@ from register import cadastrar
 from login import entrar
 from db import conectar
 from transacions import transacoes
-from transcribe import transcrever
+from transcribe import transcrever, checar
 
 app = Flask(__name__)
 
@@ -96,6 +96,11 @@ def listar():
     ])
 
 
+@app.get("/api/transcribe/status")
+def transcrever_status():
+    return checar()
+
+
 @app.post("/api/transcribe")
 def transcrever_audio():
     usuario = sessao()
@@ -118,7 +123,10 @@ def transcrever_audio():
             arquivo.mimetype or "audio/mp4",
         )
     except Exception:
-        return "Não foi possível transcrever", 502
+        return "Transcrição indisponível", 502
+
+    if not texto:
+        return "Transcrição indisponível", 502
 
     return texto
 
