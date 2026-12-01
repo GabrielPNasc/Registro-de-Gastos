@@ -105,6 +105,8 @@ def listar():
     Duas consultas: a lista completa (para a tela) e o agregado por tipo e
     natureza (para o resumo e o donut). Somar no Postgres evita baixar tudo
     e somar no celular. Decimal do banco vira float para poder virar JSON.
+    O valor vai sempre em modulo (abs): o sinal e decidido pelo tipo e
+    aplicado na tela, entao dado antigo gravado positivo continua certo.
     naturezas nasce com as tres chaves zeradas para o front nunca receber
     undefined.
     """
@@ -123,7 +125,7 @@ def listar():
         linhas = cur.fetchall()
 
         cur.execute(
-            "select type, nature, sum(amount) as total from transactions "
+            "select type, nature, sum(abs(amount)) as total from transactions "
             "where user_id = %s "
             "group by type, nature",
             (usuario["id"],),
@@ -151,7 +153,7 @@ def listar():
             {
                 "id": linha["id"],
                 "descricao": linha["description"] or "",
-                "valor": float(linha["amount"]),
+                "valor": abs(float(linha["amount"])),
                 "natureza": linha["nature"],
                 "tipo": linha["type"],
             }
