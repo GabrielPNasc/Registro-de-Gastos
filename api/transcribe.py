@@ -1,10 +1,110 @@
 import json
 import os
+import re
+import string
+import unicodedata
 import urllib.error
 import urllib.request
 import uuid
 
 MODELOS = ("whisper-large-v3-turbo", "whisper-large-v3")
+
+NUMEROS = {
+    "zero": 0, "um": 1, "uma": 1, "dois": 2, "duas": 2, "tres": 3, "quatro": 4,
+    "cinco": 5, "seis": 6, "sete": 7, "oito": 8, "nove": 9, "dez": 10,
+    "onze": 11, "doze": 12, "treze": 13, "quatorze": 14, "catorze": 14,
+    "quinze": 15, "dezesseis": 16, "dezessete": 17, "dezoito": 18,
+    "dezenove": 19, "vinte": 20, "trinta": 30, "quarenta": 40, "cinquenta": 50,
+    "sessenta": 60, "setenta": 70, "oitenta": 80, "noventa": 90, "cem": 100,
+    "cento": 100, "duzentos": 200, "trezentos": 300, "quatrocentos": 400,
+    "quinhentos": 500, "seiscentos": 600, "setecentos": 700, "oitocentos": 800,
+    "novecentos": 900, "mil": 1000,
+}
+
+RUIDO = {
+    "gastei", "paguei", "comprei", "foi", "de", "do", "da", "no", "na", "em",
+    "um", "uma", "reais", "real", "pila", "conto", "contos", "por", "para",
+    "o", "a", "os", "as", "e", "com",
+}
+
+PISTAS = {
+    "impulse": ["delivery", "ifood", "lanche", "cerveja", "bar", "pizza", "doce", "sorvete", "cinema", "role"],
+    "fixed": ["aluguel", "luz", "agua", "internet", "condominio", "escola", "faculdade", "plano", "seguro"],
+    "variable": ["uber", "onibus", "metro", "gasolina", "combustivel", "mercado", "farmacia"],
+}
+
+
+def _sem_acento(texto):
+    decomposto = unicodedata.normalize("NFD", texto.lower())
+
+    return "".join(letra for letra in decomposto if unicodedata.category(letra) != "Mn")
+
+
+def _palavras(texto):
+    for parte in (texto or "").lower().split():
+        yield _sem_acento(parte.strip(string.punctuation))
+
+
+def valor_do_texto(texto):
+    achado = re.search(r"\d+(?:[.,]\d{1,2})?", texto or "")
+
+    if achado:
+        return float(achado.group(0).replace(",", "."))
+
+    total = 0
+    atual = 0
+    achou = False
+
+    for palavra in _palavras(texto):
+        numero = NUMEROS.get(palavra)
+
+        if numero is None:
+            continue
+
+        achou = True
+
+        if numero == 1000:
+            total += (atual or 1) * 1000
+            atual = 0
+        else:
+            atual += numero
+
+    return float(total + atual) if achou else 0.0
+
+
+def descricao_do_texto(texto):
+    palavras = []
+
+    for palavra in _palavras(texto):
+        if not palavra or palavra in NUMEROS or palavra in RUIDO:
+            continue
+
+        if palavra[0].isdigit():
+            continue
+
+        palavras.append(palavra)
+
+    return " ".join(palavras) or "lançamento"
+
+
+def natureza_do_texto(texto):
+    limpo = _sem_acento(texto or "")
+
+    for tipo, pistas in PISTAS.items():
+        if any(pista in limpo for pista in pistas):
+            return tipo
+
+    return "variable"
+
+
+def interpretar(texto):
+    texto = (texto or "").strip()
+
+    return {
+        "descricao": descricao_do_texto(texto),
+        "valor": valor_do_texto(texto),
+        "natureza": natureza_do_texto(texto),
+    }
 
 NOMES_DA_CHAVE = ("GROQ_API_KEY", "GROQ_SECRET_KEY", "GROSECRET_KEY", "GROQ_KEY")
 

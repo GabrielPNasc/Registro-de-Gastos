@@ -8,7 +8,7 @@ from register import cadastrar
 from login import entrar
 from db import conectar
 from transacions import transacoes
-from transcribe import transcrever
+from transcribe import transcrever, interpretar, valor_do_texto, natureza_do_texto
 
 app = Flask(__name__)
 
@@ -84,16 +84,45 @@ def listar():
         )
         linhas = cur.fetchall()
 
-    return jsonify([
-        {
-            "id": linha["id"],
-            "descricao": linha["description"] or "",
-            "valor": float(linha["amount"]),
-            "natureza": linha["nature"],
-            "tipo": linha["type"],
-        }
-        for linha in linhas
-    ])
+        cur.execute(
+            "select type, nature, sum(amount) as total from transactions "
+            "where user_id = %s "
+            "group by type, nature",
+            (usuario["id"],),
+        )
+        somas = cur.fetchall()
+
+    entradas = 0.0
+    saidas = 0.0
+    naturezas = {"fixed": 0.0, "variable": 0.0, "impulse": 0.0}
+
+    for linha in somas:
+        total = float(linha["total"])
+
+        if linha["type"] == "income":
+            entradas += total
+            continue
+
+        saidas += total
+
+        if linha["nature"] in naturezas:
+            naturezas[linha["nature"]] += total
+
+    return jsonify({
+        "itens": [
+            {
+                "id": linha["id"],
+                "descricao": linha["description"] or "",
+                "valor": float(linha["amount"]),
+                "natureza": linha["nature"],
+                "tipo": linha["type"],
+            }
+            for linha in linhas
+        ],
+        "entradas": entradas,
+        "saidas": saidas,
+        "naturezas": naturezas,
+    })
 
 
 @app.post("/api/transcribe")
@@ -123,7 +152,7 @@ def transcrever_audio():
     if not texto:
         return "Transcrição indisponível", 502
 
-    return texto
+    return jsonify({"texto": texto, **interpretar(texto)})
 
 
 @app.post("/api/transactions")
@@ -135,10 +164,27 @@ def transacao():
     if not usuario:
         return "Faça login", 401
 
+    descricao = (dados.get("descricao") or "").strip()
+    natureza = dados.get("natureza")
+
+    try:
+        valor = float(dados.get("valor"))
+    except (TypeError, ValueError):
+        valor = 0
+
+    if valor <= 0:
+        valor = valor_do_texto(descricao)
+
+    if valor <= 0:
+        return "Informe um valor", 400
+
+    if natureza not in ("fixed", "variable", "impulse"):
+        natureza = natureza_do_texto(descricao)
+
     return transacoes(
         usuario["id"],
-        dados.get("descricao"),
-        dados.get("valor"),
+        descricao or "lançamento",
+        valor,
         "expense",
-        dados.get("natureza"),
+        natureza,
     )

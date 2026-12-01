@@ -688,26 +688,25 @@
 
   const lista = document.getElementById('lancamentos');
 
-  function desenharResumo(itens) {
-    const entradas = itens.filter(i => i.tipo === 'income').reduce((soma, i) => soma + i.valor, 0);
-    const saidas = itens.filter(i => i.tipo === 'expense').reduce((soma, i) => soma + i.valor, 0);
+  function desenharResumo(dados) {
+    const quantidade = dados.itens.length;
 
-    document.getElementById('saldo').textContent = brl(entradas - saidas);
-    document.getElementById('entradas').textContent = brl(entradas);
-    document.getElementById('saidas').textContent = brl(saidas);
-    document.getElementById('total-saidas').textContent = brl(saidas);
-    document.getElementById('donut-total').textContent = brl(saidas);
-    document.getElementById('delta').textContent = itens.length === 1 ? '1 lançamento' : itens.length + ' lançamentos';
+    document.getElementById('saldo').textContent = brl(dados.entradas - dados.saidas);
+    document.getElementById('entradas').textContent = brl(dados.entradas);
+    document.getElementById('saidas').textContent = brl(dados.saidas);
+    document.getElementById('total-saidas').textContent = brl(dados.saidas);
+    document.getElementById('donut-total').textContent = brl(dados.saidas);
+    document.getElementById('delta').textContent = quantidade === 1 ? '1 lançamento' : quantidade + ' lançamentos';
   }
 
-  function desenharDonut(itens) {
+  function desenharDonut(dados) {
     const svg = document.getElementById('donut');
     const legenda = document.getElementById('legenda');
 
     svg.innerHTML = '';
     legenda.innerHTML = '';
 
-    const total = itens.reduce((soma, i) => soma + i.valor, 0);
+    const total = dados.saidas;
 
     if (!total) {
       legenda.innerHTML = '<li><span>nenhum gasto</span><b>—</b></li>';
@@ -719,7 +718,7 @@
     let acumulado = 0;
 
     ['fixed', 'variable', 'impulse'].forEach(tipo => {
-      const valor = itens.filter(i => i.natureza === tipo).reduce((soma, i) => soma + i.valor, 0);
+      const valor = dados.naturezas[tipo] || 0;
 
       if (!valor) return;
 
@@ -781,11 +780,11 @@
       return;
     }
 
-    const itens = await resposta.json();
+    const dados = await resposta.json();
 
-    desenharResumo(itens);
-    desenharDonut(itens.filter(i => i.tipo === 'expense'));
-    desenharLista(itens);
+    desenharResumo(dados);
+    desenharDonut(dados);
+    desenharLista(dados.itens);
   }
 
   carregar();
@@ -812,73 +811,6 @@
   let ultimoSom = 0;
   let limiteRuido = 0.015;
 
-  const numeros = {    zero: 0, um: 1, uma: 1, dois: 2, duas: 2, três: 3, tres: 3, quatro: 4,
-    cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12,
-    treze: 13, quatorze: 14, catorze: 14, quinze: 15, dezesseis: 16,
-    dezessete: 17, dezoito: 18, dezenove: 19, vinte: 20, trinta: 30,
-    quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80,
-    noventa: 90, cem: 100, cento: 100, duzentos: 200, trezentos: 300,
-    quatrocentos: 400, quinhentos: 500, seiscentos: 600, setecentos: 700,
-    oitocentos: 800, novecentos: 900, mil: 1000
-  };
-
-  const ruido = [
-    'gastei', 'paguei', 'comprei', 'foi', 'de', 'do', 'da', 'no', 'na', 'em',
-    'um', 'uma', 'reais', 'real', 'pila', 'conto', 'contos', 'por', 'para',
-    'o', 'a', 'os', 'as', 'e', 'com'
-  ];
-
-  const pistas = {
-    impulse: ['delivery', 'ifood', 'lanche', 'cerveja', 'bar', 'pizza', 'doce', 'sorvete', 'cinema', 'role'],
-    fixed: ['aluguel', 'luz', 'agua', 'internet', 'condominio', 'escola', 'faculdade', 'plano', 'seguro'],
-    variable: ['uber', 'onibus', 'metro', 'gasolina', 'combustivel', 'mercado', 'farmacia']
-  };
-
-  function valorDoTexto(texto) {
-    const achado = texto.match(/\d+(?:[.,]\d{1,2})?/);
-
-    if (achado) return Number(achado[0].replace(',', '.'));
-
-    let total = 0;
-    let atual = 0;
-    let achou = false;
-
-    texto.split(/\s+/).forEach(palavra => {
-      const numero = numeros[palavra];
-
-      if (numero === undefined) return;
-
-      achou = true;
-
-      if (numero === 1000) {
-        total += (atual || 1) * 1000;
-        atual = 0;
-      } else {
-        atual += numero;
-      }
-    });
-
-    return achou ? total + atual : 0;
-  }
-
-  function descricaoDoTexto(texto) {
-    const palavras = texto
-      .split(/\s+/)
-      .filter(p => p && numeros[p] === undefined && !ruido.includes(p) && !/^\d/.test(p));
-
-    return palavras.join(' ') || 'lançamento';
-  }
-
-  function tipoDoTexto(texto) {
-    const limpo = texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-
-    for (const tipo in pistas) {
-      if (pistas[tipo].some(pista => limpo.includes(pista))) return tipo;
-    }
-
-    return 'variable';
-  }
-
   function marcarTipo(tipo) {
     tipoEscolhido = tipo;
     botoesTipo.forEach(botao => botao.classList.toggle('on', botao.dataset.tipo === tipo));
@@ -889,11 +821,14 @@
     pararGravacao();
   }
 
-  function abrirConfirmacao(texto, aviso) {
-    ouvido.textContent = aviso || (texto ? `“${texto}”` : 'Digite os dados do lançamento.');
-    campoDesc.value = descricaoDoTexto(texto);
-    campoValor.value = valorDoTexto(texto).toFixed(2).replace('.', ',');
-    marcarTipo(tipoDoTexto(texto));
+  function abrirConfirmacao(campos, aviso) {
+    const dados = campos && typeof campos === 'object' ? campos : {};
+    const descricao = dados.descricao && dados.descricao !== 'lançamento' ? dados.descricao : '';
+
+    ouvido.textContent = aviso || (dados.texto ? `“${dados.texto}”` : 'Digite os dados do lançamento.');
+    campoDesc.value = descricao;
+    campoValor.value = dados.valor > 0 ? dados.valor.toFixed(2).replace('.', ',') : '';
+    marcarTipo(dados.natureza || 'variable');
     sheet.classList.add('open');
     if (!aviso && !iOS) campoDesc.focus();
   }
@@ -1018,15 +953,13 @@
     fetch('/api/transcribe', { method: 'POST', body: corpo })
       .then(resposta => {
         if (!resposta.ok) throw new Error('status ' + resposta.status);
-        return resposta.text();
+        return resposta.json();
       })
-      .then(texto => {
+      .then(dados => {
         falar.classList.remove('ouvindo');
         escuta.classList.remove('on');
 
-        const limpo = (texto || '').trim();
-
-        if (limpo) abrirConfirmacao(limpo);
+        if ((dados.texto || '').trim()) abrirConfirmacao(dados);
         else abrirConfirmacao('', 'Não entendi o áudio. Digite abaixo.');
       })
       .catch(() => {
@@ -1092,15 +1025,13 @@
 
     try {
       const bruto = Number(campoValor.value.replace(',', '.'));
-      const valor = bruto > 0 ? bruto : valorDoTexto(campoDesc.value);
-      const descricao = bruto > 0 ? campoDesc.value.trim() : descricaoDoTexto(campoDesc.value);
 
       const resposta = await fetch('/api/transactions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          descricao: descricao,
-          valor: valor,
+          descricao: campoDesc.value.trim(),
+          valor: bruto > 0 ? bruto : 0,
           natureza: tipoEscolhido
         })
       });
