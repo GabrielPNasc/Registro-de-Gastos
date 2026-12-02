@@ -195,14 +195,7 @@
     margin: 2px 0 4px;
   }
 
-  .check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); cursor: pointer; user-select: none; }
-  .check input {
-    width: 16px; height: 16px;
-    accent-color: var(--text);
-    background: var(--surface-2);
-    border-radius: 4px;
-    cursor: pointer;
-  }
+  .row.fim { justify-content: flex-end; }
 
   a {
     color: var(--text-2);
@@ -374,11 +367,7 @@
           </div>
         </div>
 
-        <div class="row rise" data-d="3">
-          <label class="check">
-            <input type="checkbox" name="lembrar" />
-            Lembrar de mim
-          </label>
+        <div class="row fim rise" data-d="3">
           <a href="#">Esqueci a senha</a>
         </div>
 
