@@ -1,11 +1,11 @@
 """Gravacao de um lancamento na tabela transactions.
 
 O valor e gravado com sinal: expense negativo, income positivo. O mes e
-gravado como o dia 1 do mes corrente no horario de Brasilia, a mesma regra
-do default da coluna month; assim o lancamento nao depende do fuso do
-servidor da Vercel nem de a coluna ter default. Se o banco ainda tiver a
-restricao antiga (amount > 0), grava positivo em vez de falhar, e deixa o
-aviso no log para rodar o alter no Supabase.
+gravado explicitamente como o dia 1 do mes corrente no horario de Brasilia,
+que e a mesma regra do default da coluna month: mandar o valor deixa a regra
+visivel no codigo e continua funcionando se o default for removido. Se o
+banco ainda tiver a restricao antiga (amount > 0), grava positivo em vez de
+falhar, e deixa o aviso no log para rodar o alter no Supabase.
 """
 
 import psycopg
