@@ -136,6 +136,8 @@
     transition: color .2s ease, border-color .2s ease;
   }
   .nav-btn:hover { color: var(--text); border-color: var(--line-strong); }
+  .nav-btn:disabled { opacity: .3; cursor: default; }
+  .nav-btn:disabled:hover { color: var(--text-2); border-color: var(--line); }
   .nav-btn svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; }
 
   .balance {
@@ -564,14 +566,14 @@
     </header>
 
     <div class="month rise" data-d="2">
-      <button class="nav-btn" aria-label="Mês anterior">
+      <button class="nav-btn" id="mes-anterior" aria-label="Mês anterior">
         <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
       </button>
       <div class="month-label">
-        <strong id="mes">novembro</strong>
-        <span id="ano">2026</span>
+        <strong id="mes">—</strong>
+        <span id="ano">—</span>
       </div>
-      <button class="nav-btn" aria-label="Próximo mês">
+      <button class="nav-btn" id="mes-proximo" aria-label="Próximo mês">
         <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
       </button>
     </div>
@@ -614,7 +616,7 @@
     <section class="panel rise" data-d="6">
       <header class="panel-head">
         <h2>últimos lançamentos</h2>
-        <span class="total">novembro</span>
+        <span class="total" id="mes-lista">—</span>
       </header>
       <ul class="list" id="lancamentos"></ul>
     </section>
@@ -772,8 +774,58 @@
     });
   }
 
+  const NOMES_MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
+    'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+  const mesRotulo = document.getElementById('mes');
+  const anoRotulo = document.getElementById('ano');
+  const mesLista = document.getElementById('mes-lista');
+  const botaoProximo = document.getElementById('mes-proximo');
+
+  // O mês que abre a tela é o do relógio do aparelho, no dia 1º à meia-noite
+  // (zerar a hora é o que permite comparar meses com > e >=). A partir dele
+  // é que o resto (saldo, gráfico, lista) é buscado no banco.
+  const hoje = new Date();
+  let mesAtual = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+
+  function chaveMes() {
+    return mesAtual.getFullYear() + '-' + String(mesAtual.getMonth() + 1).padStart(2, '0');
+  }
+
+  function mesCorrente() {
+    const agora = new Date();
+    return new Date(agora.getFullYear(), agora.getMonth(), 1);
+  }
+
+  function escreverMes() {
+    mesRotulo.textContent = NOMES_MES[mesAtual.getMonth()];
+    anoRotulo.textContent = mesAtual.getFullYear();
+    mesLista.textContent = NOMES_MES[mesAtual.getMonth()] + ' ' + mesAtual.getFullYear();
+
+    // Não existe lançamento no futuro: no mês corrente a seta da direita
+    // fica desligada, para não abrir um mês vazio sem querer.
+    botaoProximo.disabled = mesAtual >= mesCorrente();
+  }
+
+  // Soma (ou subtrai) meses. setMonth aceita estouro: em janeiro, -1 vira
+  // dezembro do ano anterior; em dezembro, +1 vira janeiro do ano seguinte.
+  // Passo positivo é barrado se o destino cair no futuro.
+  function mudarMes(passo) {
+    const destino = new Date(mesAtual.getFullYear(), mesAtual.getMonth() + passo, 1);
+
+    if (passo > 0 && destino > mesCorrente()) return;
+
+    mesAtual = destino;
+    escreverMes();
+    carregar();
+  }
+
   async function carregar() {
-    const resposta = await fetch('/api/transactions');
+    // Guarda o mês do pedido: se a pessoa tocar na seta de novo antes da
+    // resposta chegar, a resposta velha é descartada em vez de pintar a tela
+    // com o mês errado.
+    const pedido = chaveMes();
+    const resposta = await fetch('/api/transactions?mes=' + pedido);
 
     if (resposta.status === 401) {
       location.replace('/');
@@ -782,12 +834,13 @@
 
     const dados = await resposta.json();
 
+    if (pedido !== chaveMes()) return;
+
     desenharResumo(dados);
     desenharDonut(dados);
     desenharLista(dados.itens);
   }
 
-  carregar();
   const falar = document.getElementById('falar');
   const sheet = document.getElementById('sheet');
   const form = document.getElementById('confirmacao');
@@ -1052,11 +1105,30 @@
       }
 
       fechar();
+
+      // O lançamento entra sempre no mês corrente (o servidor carimba). Se a
+      // tela estiver num mês antigo, volta para o atual para o item novo
+      // aparecer; senão a pessoa acharia que o registro sumiu.
+      const agora = new Date();
+      const jaNoMesCerto = agora.getFullYear() === mesAtual.getFullYear()
+        && agora.getMonth() === mesAtual.getMonth();
+
+      if (!jaNoMesCerto) {
+        mesAtual = new Date(agora.getFullYear(), agora.getMonth(), 1);
+        escreverMes();
+      }
+
       carregar();
     } catch (erro) {
       ouvido.textContent = 'Falha de rede: ' + erro.message;
     }
   });
+
+  document.getElementById('mes-anterior').addEventListener('click', () => mudarMes(-1));
+  document.getElementById('mes-proximo').addEventListener('click', () => mudarMes(1));
+
+  escreverMes();
+  carregar();
 </script>
 </body>
 </html>

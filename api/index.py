@@ -6,6 +6,8 @@ Na Vercel, tudo que nao e arquivo estatico cai nesta funcao (ver vercel.json).
 import os
 import sys
 
+from datetime import date
+
 # A pasta api/ nao e pacote Python; sem isso, "from db import conectar" falha.
 sys.path.insert(0, os.path.dirname(__file__))
 
@@ -14,7 +16,7 @@ from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 from register import cadastrar
 from login import entrar
-from db import conectar
+from db import conectar, coluna_data, mes_atual
 from transacions import transacoes
 from transcribe import transcrever, interpretar, valor_do_texto, natureza_do_texto, tipo_do_texto
 
@@ -25,6 +27,17 @@ serializador = URLSafeTimedSerializer(os.environ["SECRET_KEY"])
 
 # Sete dias, em segundos. Usado na validacao e na criacao do cookie.
 SEMANA = 604800
+
+
+def mes_pedido():
+    """Primeiro dia do mes pedido em ?mes=2026-12. Sem parametro, mes atual."""
+    pedido = (request.args.get("mes") or "").strip()
+
+    try:
+        ano, mes = pedido.split("-")
+        return date(int(ano), int(mes), 1)
+    except (ValueError, AttributeError):
+        return mes_atual()
 
 
 def sessao():
@@ -100,7 +113,7 @@ def login():
 
 @app.get("/api/transactions")
 def listar():
-    """Devolve os lancamentos do usuario e os totais ja somados.
+    """Devolve os lancamentos do mes pedido e os totais ja somados.
 
     Duas consultas: a lista completa (para a tela) e o agregado por tipo e
     natureza (para o resumo e o donut). Somar no Postgres evita baixar tudo
@@ -115,20 +128,34 @@ def listar():
     if not usuario:
         return "Faça login", 401
 
+    primeiro = mes_pedido()
+
     with conectar() as conn, conn.cursor() as cur:
+        coluna = coluna_data(cur)
+
+        if coluna == "month":
+            filtro = "and month = %s "
+            extra = (primeiro,)
+        elif coluna == "created_at":
+            filtro = "and date_trunc('month', created_at)::date = %s "
+            extra = (primeiro,)
+        else:
+            filtro = ""
+            extra = ()
+
         cur.execute(
             "select id, description, amount, nature, type from transactions "
-            "where user_id = %s "
+            "where user_id = %s " + filtro +
             "order by id desc",
-            (usuario["id"],),
+            (usuario["id"],) + extra,
         )
         linhas = cur.fetchall()
 
         cur.execute(
             "select type, nature, sum(abs(amount)) as total from transactions "
-            "where user_id = %s "
+            "where user_id = %s " + filtro +
             "group by type, nature",
-            (usuario["id"],),
+            (usuario["id"],) + extra,
         )
         somas = cur.fetchall()
 
@@ -162,6 +189,7 @@ def listar():
         "entradas": entradas,
         "saidas": saidas,
         "naturezas": naturezas,
+        "mes": primeiro.isoformat(),
     })
 
 
