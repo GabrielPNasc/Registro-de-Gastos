@@ -15,9 +15,6 @@ from psycopg.rows import dict_row
 # America/Sao_Paulo hoje nao tem horario de verao: UTC-3 fixo.
 FUSO = timezone(timedelta(hours=-3))
 
-# Coluna de data detectada uma vez e reaproveitada (month ou created_at).
-COLUNA_DATA = None
-
 
 def conectar():
     return psycopg.connect(
@@ -32,36 +29,7 @@ def conectar():
 def mes_atual():
     """Primeiro dia do mes corrente no horario de Brasilia.
 
-    E a mesma regra do default da coluna month no banco, entao o que o
+    O banco usa a mesma regra no default da coluna month, entao o que o
     Python grava e o que o banco gravaria sozinho caem no mesmo dia 1.
     """
     return datetime.now(FUSO).date().replace(day=1)
-
-
-def coluna_data(cur):
-    """Descobre qual coluna guarda o mes do lancamento.
-
-    Devolve "month" (planejada), "created_at" (antiga) ou None. Se nenhuma
-    existir, quem chama nao filtra por mes em vez de quebrar. O resultado
-    fica em cache no processo: o schema nao muda entre requisicoes e assim
-    evitamos uma consulta extra em toda listagem.
-    """
-    global COLUNA_DATA
-
-    if COLUNA_DATA:
-        return COLUNA_DATA
-
-    cur.execute(
-        "select column_name from information_schema.columns "
-        "where table_name = 'transactions' "
-        "and column_name in ('month', 'created_at')"
-    )
-
-    nomes = {linha["column_name"] for linha in cur.fetchall()}
-
-    if "month" in nomes:
-        COLUNA_DATA = "month"
-    elif "created_at" in nomes:
-        COLUNA_DATA = "created_at"
-
-    return COLUNA_DATA

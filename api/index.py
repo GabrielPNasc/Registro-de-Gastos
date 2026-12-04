@@ -16,7 +16,7 @@ from itsdangerous import BadSignature, URLSafeTimedSerializer
 
 from register import cadastrar
 from login import entrar
-from db import conectar, coluna_data, mes_atual
+from db import conectar, mes_atual
 from transacions import transacoes
 from transcribe import transcrever, interpretar, valor_do_texto, natureza_do_texto, tipo_do_texto
 
@@ -116,12 +116,13 @@ def listar():
     """Devolve os lancamentos do mes pedido e os totais ja somados.
 
     Duas consultas: a lista completa (para a tela) e o agregado por tipo e
-    natureza (para o resumo e o donut). Somar no Postgres evita baixar tudo
-    e somar no celular. Decimal do banco vira float para poder virar JSON.
-    O valor vai sempre em modulo (abs): o sinal e decidido pelo tipo e
-    aplicado na tela, entao dado antigo gravado positivo continua certo.
-    naturezas nasce com as tres chaves zeradas para o front nunca receber
-    undefined.
+    natureza (para o resumo e o donut). As duas filtram pelo mesmo mes, senao
+    a lista e o saldo mostrariam meses diferentes. Somar no Postgres evita
+    baixar tudo e somar no celular. Decimal do banco vira float para poder
+    virar JSON. O valor vai sempre em modulo (abs): o sinal e decidido pelo
+    tipo e aplicado na tela, entao dado antigo gravado positivo continua
+    certo. naturezas nasce com as tres chaves zeradas para o front nunca
+    receber undefined.
     """
     usuario = sessao()
 
@@ -131,31 +132,19 @@ def listar():
     primeiro = mes_pedido()
 
     with conectar() as conn, conn.cursor() as cur:
-        coluna = coluna_data(cur)
-
-        if coluna == "month":
-            filtro = "and month = %s "
-            extra = (primeiro,)
-        elif coluna == "created_at":
-            filtro = "and date_trunc('month', created_at)::date = %s "
-            extra = (primeiro,)
-        else:
-            filtro = ""
-            extra = ()
-
         cur.execute(
             "select id, description, amount, nature, type from transactions "
-            "where user_id = %s " + filtro +
+            "where user_id = %s and month = %s "
             "order by id desc",
-            (usuario["id"],) + extra,
+            (usuario["id"], primeiro),
         )
         linhas = cur.fetchall()
 
         cur.execute(
             "select type, nature, sum(abs(amount)) as total from transactions "
-            "where user_id = %s " + filtro +
+            "where user_id = %s and month = %s "
             "group by type, nature",
-            (usuario["id"],) + extra,
+            (usuario["id"], primeiro),
         )
         somas = cur.fetchall()
 
