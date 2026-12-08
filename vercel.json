@@ -1,7 +1,7 @@
 {
   "functions": {
     "api/index.py": {
-      "includeFiles": ["home.html", "novidades.html", "perfil.html"]
+      "includeFiles": "*.html"
     }
   },
   "rewrites": [
