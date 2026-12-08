@@ -1117,9 +1117,27 @@
     }
 
     const tipo = MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : 'audio/webm';
+    const opcoes = { mimeType: tipo, audioBitsPerSecond: 128000 };
 
     partesAudio = [];
-    gravador = new MediaRecorder(fluxoGravacao, { mimeType: tipo, audioBitsPerSecond: 128000 });
+
+    try {
+      gravador = new MediaRecorder(fluxoGravacao, opcoes);
+    } catch (erro) {
+      // Safari antigo pode recusar gravar um fluxo que passou pelo Web Audio.
+      // Nesse caso grava o microfone cru: pior audio, mas nao fica sem nada.
+      fluxoGravacao = fluxoAudio;
+
+      try {
+        gravador = new MediaRecorder(fluxoGravacao, opcoes);
+      } catch (falha) {
+        fecharAudio();
+        fluxoAudio.getTracks().forEach(faixa => faixa.stop());
+        fluxoAudio = null;
+        abrirConfirmacao('', 'Este navegador não conseguiu gravar. Digite abaixo.');
+        return;
+      }
+    }
 
     gravador.ondataavailable = evento => {
       if (evento.data.size) partesAudio.push(evento.data);
