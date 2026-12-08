@@ -99,6 +99,7 @@
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
+    text-decoration: none;
   }
 
   .month {
@@ -546,6 +547,60 @@
     font-weight: 600;
   }
 
+  /* --- cartao de boas-vindas (primeiro acesso depois do cadastro) --- */
+
+  .boas {
+    display: grid;
+    justify-items: center;
+    text-align: center;
+    gap: 4px;
+  }
+
+  .boas-avatar {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--surface-2);
+    border: 1px solid var(--line-strong);
+    font-size: 24px;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+
+  .boas strong {
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -.01em;
+    word-break: break-word;
+  }
+
+  .boas span {
+    font-size: 12.5px;
+    color: var(--text-2);
+    word-break: break-all;
+  }
+
+  .boas-2fa {
+    padding: 11px 0;
+    background: transparent;
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+    color: var(--text-2);
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  .boas-aviso {
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--text-3);
+    text-align: center;
+    min-height: 17px;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
       animation-duration: .001ms !important;
@@ -562,7 +617,7 @@
 
     <header class="top rise" data-d="1">
       <div class="brand">cifra<span>.</span></div>
-      <button class="avatar" aria-label="Perfil">G</button>
+      <a class="avatar" id="avatar" href="/perfil" aria-label="Perfil">—</a>
     </header>
 
     <div class="month rise" data-d="2">
@@ -638,11 +693,11 @@
       <button class="fab" id="falar" aria-label="Falar lançamento">
         <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
       </button>
-      <a class="tab" href="#">
-        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 9h8M8 13h5"/></svg>
-        lançamentos
+      <a class="tab" href="/novidades">
+        <svg viewBox="0 0 24 24"><path d="M12 3l2.2 5.6L20 11l-5.8 2.4L12 19l-2.2-5.6L4 11l5.8-2.4z"/></svg>
+        novidades
       </a>
-      <a class="tab" href="#">
+      <a class="tab" href="/perfil">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.5 3-5.5 7-5.5s7 2 7 5.5"/></svg>
         perfil
       </a>
@@ -678,6 +733,26 @@
         <button type="submit" class="ok">confirmar</button>
       </div>
     </form>
+  </div>
+
+  <!-- Cartao de boas-vindas: aparece UMA vez, no primeiro acesso depois do
+       cadastro (o cookie "novo" e gravado pelo cadastro e apagado aqui). -->
+  <div class="sheet" id="boas-vindas" role="dialog" aria-modal="true" aria-label="Boas-vindas">
+    <div class="card">
+      <div class="boas">
+        <div class="boas-avatar" id="boas-avatar">—</div>
+        <strong id="boas-nome">bem-vindo</strong>
+        <span id="boas-email">—</span>
+      </div>
+
+      <button class="boas-2fa" id="boas-2fa" type="button">verificar 2FA</button>
+      <p class="boas-aviso" id="boas-aviso">A verificação em duas etapas ainda não está disponível.</p>
+
+      <div class="acoes">
+        <button type="button" id="boas-perfil">ver perfil</button>
+        <button type="button" class="ok" id="boas-ok">começar</button>
+      </div>
+    </div>
   </div>
 
 <script>
@@ -1234,8 +1309,64 @@
     }
   });
 
+  // --- avatar e cartao de boas-vindas ---
+
+  // A sessao e httponly, entao o JavaScript nao sabe nome nem e-mail sozinho:
+  // pergunta ao servidor. 401 aqui significa sessao caida.
+  function carregarPerfil() {
+    fetch('/api/profile')
+      .then(resposta => {
+        if (resposta.status === 401) {
+          location.replace('/');
+          return null;
+        }
+        return resposta.ok ? resposta.json() : null;
+      })
+      .then(dados => {
+        if (!dados) return;
+        document.getElementById('avatar').textContent = dados.inicial || '?';
+        mostrarBoasVindas(dados);
+      })
+      .catch(() => {});
+  }
+
+  function temCookie(nome) {
+    return document.cookie.split('; ').some(item => item.startsWith(nome + '='));
+  }
+
+  // O cadastro grava o cookie "novo" por um dia. Ele so existe ate esta
+  // funcao rodar: apagamos ANTES de abrir para que um recarregamento ja nao
+  // mostre o cartao de novo. Quem quiser rever o perfil tem a aba /perfil.
+  function mostrarBoasVindas(perfil) {
+    if (!temCookie('novo')) return;
+
+    document.cookie = 'novo=; Max-Age=0; path=/';
+
+    document.getElementById('boas-avatar').textContent = perfil.inicial || '?';
+    document.getElementById('boas-nome').textContent = perfil.nome || 'bem-vindo';
+    document.getElementById('boas-email').textContent = perfil.email || '—';
+    document.getElementById('boas-vindas').classList.add('open');
+  }
+
+  function fecharBoasVindas() {
+    document.getElementById('boas-vindas').classList.remove('open');
+  }
+
+  document.getElementById('boas-ok').addEventListener('click', fecharBoasVindas);
+
+  document.getElementById('boas-perfil').addEventListener('click', () => {
+    location.href = '/perfil';
+  });
+
+  document.getElementById('boas-2fa').addEventListener('click', () => {
+    document.getElementById('boas-aviso').textContent =
+      'A verificação em duas etapas ainda não foi implementada. Ela vai proteger a edição de dados e a exclusão da conta.';
+  });
+
   document.getElementById('mes-anterior').addEventListener('click', () => mudarMes(-1));
   document.getElementById('mes-proximo').addEventListener('click', () => mudarMes(1));
+
+  carregarPerfil();
 
   escreverMes();
   carregar();

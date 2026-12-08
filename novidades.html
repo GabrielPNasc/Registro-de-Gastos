@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#080808" />
+<title>cifra — novidades</title>
+<link rel="manifest" href="/manifest.json" />
+<link rel="apple-touch-icon" href="/icon-180.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="cifra" />
+<style>
+  :root {
+    --bg:          #080808;
+    --surface:     #0E0E0E;
+    --surface-2:   #141414;
+    --line:        #1E1E1E;
+    --line-strong: #333333;
+
+    --text:        #F5F5F5;
+    --text-2:      #8A8A8A;
+    --text-3:      #5C5C5C;
+
+    --radius:      18px;
+    --radius-sm:   12px;
+
+    --chart-impulse: #FF6B4A;
+
+    --ease: cubic-bezier(.16, 1, .3, 1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body { min-height: 100%; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Inter, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+    overflow-x: hidden;
+  }
+
+  .glow {
+    position: fixed;
+    inset: -40% -20% auto -20%;
+    height: 70vh;
+    background: radial-gradient(45% 45% at 50% 0%, rgba(255,255,255,.06), transparent 70%);
+    filter: blur(10px);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .app {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 560px;
+    margin: 0 auto;
+    padding:
+      max(20px, env(safe-area-inset-top))
+      max(18px, env(safe-area-inset-right))
+      8px
+      max(18px, env(safe-area-inset-left));
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 2px 2px;
+  }
+
+  .brand {
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -.045em;
+  }
+  .brand span { color: var(--text-3); }
+
+  .avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--surface-2);
+    border: 1px solid var(--line-strong);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .titulo {
+    display: grid;
+    gap: 4px;
+    padding: 6px 2px 2px;
+  }
+  .titulo h1 { font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
+  .titulo p { font-size: 13px; line-height: 1.5; color: var(--text-2); }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 18px;
+  }
+
+  .tempo { list-style: none; display: grid; }
+
+  .tempo li {
+    position: relative;
+    padding: 0 0 20px 26px;
+  }
+  .tempo li:last-child { padding-bottom: 0; }
+
+  .tempo li::before {
+    content: '';
+    position: absolute;
+    left: 3px;
+    top: 5px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--text-3);
+  }
+
+  .tempo li::after {
+    content: '';
+    position: absolute;
+    left: 7px;
+    top: 18px;
+    bottom: 2px;
+    width: 1px;
+    background: var(--line);
+  }
+  .tempo li:last-child::after { display: none; }
+
+  .tempo li.novo::before {
+    background: var(--chart-impulse);
+    box-shadow: 0 0 0 4px rgba(255,107,74,.14);
+  }
+
+  .tempo time {
+    display: block;
+    font-size: 10.5px;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    color: var(--text-3);
+    margin-bottom: 4px;
+  }
+
+  .tempo strong {
+    display: block;
+    font-size: 14.5px;
+    font-weight: 600;
+    margin-bottom: 3px;
+  }
+
+  .tempo p {
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--text-2);
+  }
+
+  .selo {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(255,107,74,.14);
+    color: var(--chart-impulse);
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    vertical-align: 1px;
+  }
+
+  .tabbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10;
+    border-top: 1px solid var(--line);
+    background: rgba(8,8,8,.82);
+    backdrop-filter: blur(14px);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .tabbar-inner {
+    width: 100%;
+    max-width: 560px;
+    margin: 0 auto;
+    height: 62px;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    align-items: center;
+  }
+
+  .tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    height: 100%;
+    justify-content: center;
+    color: var(--text-3);
+    text-decoration: none;
+    font-size: 10.5px;
+    letter-spacing: .02em;
+    transition: color .2s ease;
+  }
+  .tab:hover { color: var(--text-2); }
+  .tab.active { color: var(--text); }
+  .tab svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 1.7; }
+
+  .fab {
+    justify-self: center;
+    width: 54px;
+    height: 54px;
+    margin-top: -18px;
+    border-radius: 50%;
+    border: 0;
+    background: var(--text);
+    color: #080808;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    box-shadow: 0 12px 30px -10px rgba(255,255,255,.45);
+    transition: transform .15s ease;
+  }
+  .fab:hover  { transform: translateY(-1px); }
+  .fab:active { transform: scale(.96); }
+  .fab svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2; }
+
+  .rise { animation: rise .6s var(--ease) both; }
+  .rise[data-d="1"] { animation-delay: .05s; }
+  .rise[data-d="2"] { animation-delay: .10s; }
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .001ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+  <div class="glow" aria-hidden="true"></div>
+
+  <main class="app">
+
+    <header class="top rise" data-d="1">
+      <div class="brand">cifra<span>.</span></div>
+      <a class="avatar" id="avatar" href="/perfil" aria-label="Perfil">—</a>
+    </header>
+
+    <div class="titulo rise" data-d="2">
+      <h1>novidades</h1>
+      <p>Tudo que mudou no cifra, do mais novo para o mais antigo.</p>
+    </div>
+
+    <section class="panel rise" data-d="2">
+      <ul class="tempo">
+
+        <li class="novo">
+          <time>8 de dezembro de 2026</time>
+          <strong>Novidades e perfil<span class="selo">novo</span></strong>
+          <p>Duas abas novas: <b>novidades</b> reúne tudo que mudou no app, e <b>perfil</b> mostra seu nome, seu e-mail e permite excluir a conta. Quem acabou de se cadastrar vê um cartão de boas-vindas no primeiro acesso.</p>
+        </li>
+
+        <li>
+          <time>8 de dezembro de 2026</time>
+          <strong>Áudio mais claro</strong>
+          <p>O som passa por uma limpeza antes de ser enviado: corte de ruído grave, volume da fala e compressão. A gravação também para sozinha de forma confiável, e tocar no microfone para parar nunca mais joga o áudio fora.</p>
+        </li>
+
+        <li>
+          <time>3 de dezembro de 2026</time>
+          <strong>Navegação por mês</strong>
+          <p>O app abre no mês atual e as setas voltam e avançam. Saldo, gráfico e lista vêm todos do mesmo mês, e a seta da direita para no mês de hoje: não existe lançamento no futuro.</p>
+        </li>
+
+        <li>
+          <time>2 de dezembro de 2026</time>
+          <strong>Login mais limpo</strong>
+          <p>Saíram o "Lembrar de mim" e o "Esqueci a senha", que não faziam nada. A sessão continua durando sete dias.</p>
+        </li>
+
+        <li>
+          <time>1 de dezembro de 2026</time>
+          <strong>Entradas e saídas pela fala</strong>
+          <p>"Recebi" e "ganhei" entram como entrada; "gastei", "paguei" e "comprei" como saída. O valor fica guardado com sinal, então o saldo nunca mente.</p>
+        </li>
+
+        <li>
+          <time>1 de dezembro de 2026</time>
+          <strong>Fala mais precisa</strong>
+          <p>Transcrição com o Whisper, contexto de gastos em português e parada automática quando você para de falar.</p>
+        </li>
+
+        <li>
+          <time>1 de dezembro de 2026</time>
+          <strong>Instalável no iPhone</strong>
+          <p>O cifra virou um app de tela inicial, com ícone próprio e abertura em tela cheia.</p>
+        </li>
+
+      </ul>
+    </section>
+
+  </main>
+
+  <nav class="tabbar" aria-label="Navegação">
+    <div class="tabbar-inner">
+      <a class="tab" href="/home">
+        <svg viewBox="0 0 24 24"><path d="M4 10.5L12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"/></svg>
+        início
+      </a>
+      <a class="tab" href="#">
+        <svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>
+        relatório
+      </a>
+      <a class="fab" href="/home" aria-label="Falar lançamento">
+        <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+      </a>
+      <a class="tab active" href="/novidades" aria-current="page">
+        <svg viewBox="0 0 24 24"><path d="M12 3l2.2 5.6L20 11l-5.8 2.4L12 19l-2.2-5.6L4 11l5.8-2.4z"/></svg>
+        novidades
+      </a>
+      <a class="tab" href="/perfil">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.5 3-5.5 7-5.5s7 2 7 5.5"/></svg>
+        perfil
+      </a>
+    </div>
+  </nav>
+
+<script>
+  // Mesma chamada da home: so para pintar a inicial no avatar do topo.
+  fetch('/api/profile')
+    .then(resposta => {
+      if (resposta.status === 401) {
+        location.replace('/');
+        return null;
+      }
+      return resposta.ok ? resposta.json() : null;
+    })
+    .then(perfil => {
+      if (perfil) document.getElementById('avatar').textContent = perfil.inicial || '?';
+    })
+    .catch(() => {});
+</script>
+</body>
+</html>

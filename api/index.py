@@ -28,6 +28,9 @@ serializador = URLSafeTimedSerializer(os.environ["SECRET_KEY"])
 # Sete dias, em segundos. Usado na validacao e na criacao do cookie.
 SEMANA = 604800
 
+# Um dia, em segundos. Tempo de vida do aviso "conta nova".
+DIA = 86400
+
 
 def mes_pedido():
     """Primeiro dia do mes pedido em ?mes=2026-12. Sem parametro, mes atual."""
@@ -67,19 +70,56 @@ def home():
     de endereco. O arquivo viaja no bundle da funcao (includeFiles no
     vercel.json), por isso e lido do disco em vez de vir da CDN.
     """
+    return _pagina("home.html")
+
+
+@app.get("/novidades")
+@app.get("/novidades.html")
+def novidades():
+    """Entrega a lista de atualizacoes do app, so para quem tem sessao."""
+    return _pagina("novidades.html")
+
+
+@app.get("/perfil")
+@app.get("/perfil.html")
+def perfil_pagina():
+    """Entrega a pagina de perfil, so para quem tem sessao."""
+    return _pagina("perfil.html")
+
+
+def _pagina(arquivo):
+    """Devolve uma pagina do app, ou manda para o login se nao houver sessao.
+
+    Todas as paginas passam por aqui: e a unica checagem de sessao para
+    arquivo, entao nao adianta abrir /perfil.html direto pela URL.
+    """
     if not sessao():
         return redirect("/")
-    return send_file(app.root_path + "/../home.html")
+    return send_file(app.root_path + "/../" + arquivo)
 
 
 @app.post("/api/auth/register")
 def registrar():
-    """Cadastro. Validacao e hash de senha ficam em cadastrar()."""
+    """Cadastro. Validacao e hash de senha ficam em cadastrar().
+
+    Quando o cadastro da certo, grava o cookie "novo": e o sinal que a home
+    usa para mostrar o cartao de boas-vindas uma unica vez. Ele nao carrega
+    dado sensivel (so "1") e fica fora do httponly de proposito, porque
+    quem le e o JavaScript da home.
+    """
     dados = request.get_json() or {}
+
     try:
-        return cadastrar(dados.get("nome"), dados.get("email"), dados.get("senha"))
+        resultado = cadastrar(dados.get("nome"), dados.get("email"), dados.get("senha"))
     except ValueError as erro:
         return str(erro), 400
+
+    if resultado[1] != 201:
+        return resultado
+
+    resposta = app.make_response(resultado)
+    resposta.set_cookie("novo", "1", max_age=DIA, samesite="Lax")
+    return resposta
 
 
 @app.post("/api/auth/login")
@@ -108,6 +148,87 @@ def login():
     resposta = app.make_response("ok")
     # httponly: JavaScript nao le o cookie. samesite Lax: nao viaja de outro site.
     resposta.set_cookie("sessao", serializador.dumps({"id": linha["id"]}), httponly=True, samesite="Lax", max_age=SEMANA)
+    return resposta
+
+
+@app.get("/api/profile")
+def perfil_dados():
+    """Devolve nome e e-mail de quem esta logado.
+
+    So as colunas que o cadastro ja usa (name, email). A tabela users pode
+    nao ter created_at em todas as instalacoes, e uma coluna inexistente
+    derrubaria a pagina inteira com 500; "membro desde" fica de fora ate
+    que a data exista de verdade.
+
+    A inicial e calculada aqui para o avatar nao depender de o JavaScript
+    saber lidar com nome vazio ou com acento.
+    """
+    usuario = sessao()
+
+    if not usuario:
+        return "Faça login", 401
+
+    with conectar() as conn, conn.cursor() as cur:
+        cur.execute(
+            "select name, email from users where id = %s",
+            (usuario["id"],),
+        )
+        linha = cur.fetchone()
+
+    if not linha:
+        return "Conta não encontrada", 404
+
+    nome = (linha["name"] or "").strip()
+
+    return jsonify({
+        "nome": nome,
+        "email": linha["email"] or "",
+        "inicial": (nome[:1] or "?").upper(),
+    })
+
+
+@app.delete("/api/profile")
+def excluir_conta():
+    """Apaga a conta e todos os lancamentos, depois de conferir a senha.
+
+    A senha e exigida mesmo com sessao valida: a sessao fica aberta por sete
+    dias, e um celular emprestado nao pode ser suficiente para apagar tudo.
+    Os lancamentos saem antes do usuario para nao esbarrar na chave
+    estrangeira, mesmo que ela nao tenha ON DELETE CASCADE.
+    """
+    usuario = sessao()
+
+    if not usuario:
+        return "Faça login", 401
+
+    dados = request.get_json() or {}
+    senha = dados.get("senha") or ""
+
+    with conectar() as conn, conn.cursor() as cur:
+        cur.execute(
+            "select email, password from users where id = %s",
+            (usuario["id"],),
+        )
+        linha = cur.fetchone()
+
+        if not linha:
+            return "Conta não encontrada", 404
+
+        try:
+            ok = entrar(linha["email"], senha, linha["password"])
+        except ValueError as erro:
+            return str(erro), 400
+
+        if not ok:
+            return "Senha incorreta", 403
+
+        with conn.transaction():
+            cur.execute("delete from transactions where user_id = %s", (usuario["id"],))
+            cur.execute("delete from users where id = %s", (usuario["id"],))
+
+    # A sessao aponta para um id que nao existe mais: apaga o cookie junto.
+    resposta = app.make_response("Conta excluída")
+    resposta.delete_cookie("sessao")
     return resposta
 
 

@@ -1,13 +1,17 @@
 {
   "functions": {
     "api/index.py": {
-      "includeFiles": "home.html"
+      "includeFiles": ["home.html", "novidades.html", "perfil.html"]
     }
   },
   "rewrites": [
     { "source": "/cadastro", "destination": "/cadastro.html" },
     { "source": "/home", "destination": "/api/index" },
     { "source": "/home.html", "destination": "/api/index" },
+    { "source": "/novidades", "destination": "/api/index" },
+    { "source": "/novidades.html", "destination": "/api/index" },
+    { "source": "/perfil", "destination": "/api/index" },
+    { "source": "/perfil.html", "destination": "/api/index" },
     { "source": "/api/(.*)", "destination": "/api/index" }
   ]
 }
