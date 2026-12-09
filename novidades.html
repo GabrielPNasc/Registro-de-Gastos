@@ -323,6 +323,23 @@
   </nav>
 
 <script>
+  const memoria = {
+    ler(chave) {
+      try {
+        const bruto = localStorage.getItem(chave);
+        return bruto ? JSON.parse(bruto) : null;
+      } catch (erro) {
+        return null;
+      }
+    },
+    gravar(chave, valor) {
+      try {
+        localStorage.setItem(chave, JSON.stringify(valor));
+      } catch (erro) {
+      }
+    }
+  };
+
   function pintarAvatar(dados) {
     const alvo = document.getElementById('avatar');
     const foto = dados.foto || '';
@@ -339,18 +356,26 @@
     alvo.textContent = dados.inicial || '?';
   }
 
-  fetch('/api/profile')
-    .then(resposta => {
-      if (resposta.status === 401) {
-        location.replace('/');
-        return null;
-      }
-      return resposta.ok ? resposta.json() : null;
-    })
-    .then(perfil => {
-      if (perfil) pintarAvatar(perfil);
-    })
-    .catch(() => {});
+  const guardado = memoria.ler('cifra.perfil');
+
+  if (guardado) {
+    pintarAvatar(guardado);
+  } else {
+    fetch('/api/profile')
+      .then(resposta => {
+        if (resposta.status === 401) {
+          location.replace('/');
+          return null;
+        }
+        return resposta.ok ? resposta.json() : null;
+      })
+      .then(perfil => {
+        if (!perfil) return;
+        memoria.gravar('cifra.perfil', perfil);
+        pintarAvatar(perfil);
+      })
+      .catch(() => {});
+  }
 </script>
 </body>
 </html>

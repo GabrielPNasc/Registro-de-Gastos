@@ -462,6 +462,44 @@
   </main>
 
 <script>
+  const memoria = {
+    ler(chave) {
+      try {
+        const bruto = localStorage.getItem(chave);
+        return bruto ? JSON.parse(bruto) : null;
+      } catch (erro) {
+        return null;
+      }
+    },
+    gravar(chave, valor) {
+      try {
+        localStorage.setItem(chave, JSON.stringify(valor));
+      } catch (erro) {
+      }
+    },
+    apagar(chave) {
+      try {
+        localStorage.removeItem(chave);
+      } catch (erro) {
+      }
+    },
+    esquecer() {
+      memoria.apagar('cifra.perfil');
+
+      try {
+        Object.keys(localStorage)
+          .filter(chave => chave.startsWith('cifra.mes.'))
+          .forEach(chave => memoria.apagar(chave));
+      } catch (erro) {
+      }
+
+      try {
+        sessionStorage.removeItem('cifra.entrada');
+      } catch (erro) {
+      }
+    }
+  };
+
   const senha = document.getElementById('senha');
   const botao = document.getElementById('verSenha');
 
@@ -505,6 +543,7 @@
     });
 
     if (r.ok) {
+      memoria.esquecer();
       window.location.href = '/home';
       return;
     }
@@ -546,7 +585,34 @@
     }, espera);
   }
 
-  async function conferirEntrada() {
+  const VALIDADE_ENTRADA = 120000;
+
+  function entradaRecente() {
+    try {
+      const quando = Number(sessionStorage.getItem('cifra.entrada') || 0);
+      return Date.now() - quando < VALIDADE_ENTRADA;
+    } catch (erro) {
+      return false;
+    }
+  }
+
+  function marcarEntrada() {
+    try {
+      sessionStorage.setItem('cifra.entrada', String(Date.now()));
+    } catch (erro) {
+    }
+  }
+
+  async function sessaoViva() {
+    try {
+      const resposta = await fetch('/api/sessao', { cache: 'no-store' });
+      return resposta.ok;
+    } catch (erro) {
+      return false;
+    }
+  }
+
+  async function buscarPerfil() {
     let liberado = false;
 
     const soltar = setTimeout(() => {
@@ -557,14 +623,43 @@
     try {
       const resposta = await fetch('/api/profile', { cache: 'no-store' });
 
-      if (!resposta.ok || liberado) return;
+      if (!resposta.ok) return;
 
-      mostrarEntrada(await resposta.json());
+      const perfil = await resposta.json();
+
+      memoria.gravar('cifra.perfil', perfil);
+
+      if (liberado) return;
+
+      marcarEntrada();
+      mostrarEntrada(perfil);
     } catch (falha) {
     } finally {
       clearTimeout(soltar);
       document.body.classList.remove('checando');
     }
+  }
+
+  async function conferirEntrada() {
+    const guardado = memoria.ler('cifra.perfil');
+
+    if (guardado && !entradaRecente()) {
+      marcarEntrada();
+      mostrarEntrada(guardado);
+      document.body.classList.remove('checando');
+      return;
+    }
+
+    if (guardado) {
+      if (await sessaoViva()) {
+        location.replace('/home');
+        return;
+      }
+
+      memoria.esquecer();
+    }
+
+    await buscarPerfil();
   }
 
   conferirEntrada();

@@ -111,6 +111,13 @@ def login():
     return resposta
 
 
+@app.get("/api/sessao")
+def verificar_sessao():
+    if not sessao():
+        return "Faça login", 401
+    return "ok"
+
+
 @app.get("/api/profile")
 def perfil_dados():
     usuario = sessao()

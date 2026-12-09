@@ -778,6 +778,29 @@
   </div>
 
 <script>
+  const memoria = {
+    ler(chave) {
+      try {
+        const bruto = localStorage.getItem(chave);
+        return bruto ? JSON.parse(bruto) : null;
+      } catch (erro) {
+        return null;
+      }
+    },
+    gravar(chave, valor) {
+      try {
+        localStorage.setItem(chave, JSON.stringify(valor));
+      } catch (erro) {
+      }
+    },
+    apagar(chave) {
+      try {
+        localStorage.removeItem(chave);
+      } catch (erro) {
+      }
+    }
+  };
+
   const brl = n => {
     const numero = Math.abs(n).toLocaleString('pt-BR', {
       minimumFractionDigits: 2,
@@ -931,6 +954,16 @@
 
   async function carregar() {
     const pedido = chaveMes();
+    const chave = 'cifra.mes.' + pedido;
+    const guardado = memoria.ler(chave);
+
+    if (guardado && guardado.itens) {
+      desenharResumo(guardado);
+      desenharDonut(guardado);
+      desenharLista(guardado.itens);
+      return;
+    }
+
     const resposta = await fetch('/api/transactions?mes=' + pedido);
 
     if (resposta.status === 401) {
@@ -941,6 +974,8 @@
     const dados = await resposta.json();
 
     if (pedido !== chaveMes()) return;
+
+    memoria.gravar(chave, dados);
 
     desenharResumo(dados);
     desenharDonut(dados);
@@ -1303,6 +1338,8 @@
         escreverMes();
       }
 
+      memoria.apagar('cifra.mes.' + chaveMes());
+
       carregar();
     } catch (erro) {
       ouvido.textContent = 'Falha de rede: ' + erro.message;
@@ -1326,6 +1363,14 @@
   }
 
   function carregarPerfil() {
+    const guardado = memoria.ler('cifra.perfil');
+
+    if (guardado) {
+      pintarAvatar(document.getElementById('avatar'), guardado);
+      mostrarBoasVindas(guardado);
+      return;
+    }
+
     fetch('/api/profile')
       .then(resposta => {
         if (resposta.status === 401) {
@@ -1336,6 +1381,7 @@
       })
       .then(dados => {
         if (!dados) return;
+        memoria.gravar('cifra.perfil', dados);
         pintarAvatar(document.getElementById('avatar'), dados);
         mostrarBoasVindas(dados);
       })

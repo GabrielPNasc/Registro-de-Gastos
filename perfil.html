@@ -487,6 +487,37 @@
   </div>
 
 <script>
+  const memoria = {
+    ler(chave) {
+      try {
+        const bruto = localStorage.getItem(chave);
+        return bruto ? JSON.parse(bruto) : null;
+      } catch (erro) {
+        return null;
+      }
+    },
+    gravar(chave, valor) {
+      try {
+        localStorage.setItem(chave, JSON.stringify(valor));
+      } catch (erro) {
+      }
+    },
+    apagar(chave) {
+      try {
+        localStorage.removeItem(chave);
+      } catch (erro) {
+      }
+    }
+  };
+
+  function esquecerTudo() {
+    memoria.apagar('cifra.perfil');
+
+    Object.keys(localStorage)
+      .filter(chave => chave.startsWith('cifra.mes.'))
+      .forEach(chave => memoria.apagar(chave));
+  }
+
   let perfil = null;
 
   const sheet = document.getElementById('sheet');
@@ -524,19 +555,29 @@
     document.getElementById('foto-remover').hidden = !dados.foto;
   }
 
-  fetch('/api/profile')
-    .then(resposta => {
-      if (resposta.status === 401) {
-        location.replace('/');
-        return null;
-      }
-      if (!resposta.ok) throw new Error('perfil ' + resposta.status);
-      return resposta.json();
-    })
-    .then(dados => { if (dados) pintar(dados); })
-    .catch(() => {
-      document.getElementById('nome').textContent = 'não deu para carregar';
-    });
+  const guardado = memoria.ler('cifra.perfil');
+
+  if (guardado) {
+    pintar(guardado);
+  } else {
+    fetch('/api/profile')
+      .then(resposta => {
+        if (resposta.status === 401) {
+          location.replace('/');
+          return null;
+        }
+        if (!resposta.ok) throw new Error('perfil ' + resposta.status);
+        return resposta.json();
+      })
+      .then(dados => {
+        if (!dados) return;
+        memoria.gravar('cifra.perfil', dados);
+        pintar(dados);
+      })
+      .catch(() => {
+        document.getElementById('nome').textContent = 'não deu para carregar';
+      });
+  }
 
 
   const LADOS = [720, 512, 360, 256, 180];
@@ -627,6 +668,7 @@
 
       perfil = perfil || { inicial: '?' };
       perfil.foto = foto;
+      memoria.gravar('cifra.perfil', perfil);
       pintarAvatar(avatarGrande, perfil);
       pintarAvatar(document.getElementById('avatar'), perfil);
       document.getElementById('foto-remover').hidden = false;
@@ -667,6 +709,7 @@
 
       perfil = perfil || { inicial: '?' };
       perfil.foto = '';
+      memoria.gravar('cifra.perfil', perfil);
       pintarAvatar(avatarGrande, perfil);
       pintarAvatar(document.getElementById('avatar'), perfil);
       document.getElementById('foto-remover').hidden = true;
@@ -735,6 +778,8 @@
         erro.textContent = (await resposta.text()) || 'Não deu para excluir.';
         return;
       }
+
+      esquecerTudo();
 
       location.replace('/');
     } catch (falha) {
