@@ -68,7 +68,7 @@ def perfil_pagina():
 
 def _pagina(arquivo):
     if not sessao():
-        return redirect("/")
+        return redirect("/?sessao=0")
     return send_file(app.root_path + "/../" + arquivo)
 
 
@@ -109,13 +109,6 @@ def login():
     resposta = app.make_response("ok")
     resposta.set_cookie("sessao", serializador.dumps({"id": linha["id"]}), httponly=True, samesite="Lax", max_age=SEMANA)
     return resposta
-
-
-@app.get("/api/sessao")
-def verificar_sessao():
-    if not sessao():
-        return "Faça login", 401
-    return "ok"
 
 
 @app.get("/api/profile")
