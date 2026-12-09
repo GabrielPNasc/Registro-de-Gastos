@@ -280,6 +280,91 @@
     to   { opacity: 1; transform: translateY(0); }
   }
 
+  .abertura {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: none;
+    place-items: center;
+    background: var(--bg);
+    transition: opacity .28s ease;
+  }
+
+  .abertura.on { display: grid; }
+  .abertura.saindo { opacity: 0; pointer-events: none; }
+
+  .abertura-centro {
+    display: grid;
+    justify-items: center;
+    gap: 20px;
+    padding: 24px;
+    text-align: center;
+  }
+
+  .moldura {
+    position: relative;
+    width: 104px;
+    height: 104px;
+    display: grid;
+    place-items: center;
+  }
+
+  .moldura svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    animation: girar 1.1s linear infinite;
+  }
+
+  .moldura circle {
+    fill: none;
+    stroke: var(--text);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-dasharray: 62 290;
+  }
+
+  .abertura-avatar {
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 26px;
+    font-weight: 600;
+    overflow: hidden;
+  }
+
+  .abertura-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .abertura-nome {
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -.02em;
+  }
+
+  .abertura-estado {
+    margin-top: 6px;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .16em;
+    color: var(--text-3);
+  }
+
+  @keyframes girar {
+    to { transform: rotate(360deg); }
+  }
+
+  body.checando .screen { visibility: hidden; }
+
   @media (min-width: 720px) {
     .card { max-width: 420px; padding: 40px 32px 34px; }
     .wordmark { font-size: 28px; }
@@ -293,8 +378,24 @@
     }
   }
 </style>
+<noscript><style>body.checando .screen { visibility: visible; }</style></noscript>
 </head>
-<body>
+<body class="checando">
+  <div class="abertura" id="abertura" aria-hidden="true">
+    <div class="abertura-centro">
+      <div class="moldura">
+        <svg viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="46" />
+        </svg>
+        <div class="abertura-avatar" id="abertura-avatar"></div>
+      </div>
+      <div>
+        <div class="abertura-nome" id="abertura-nome"></div>
+        <div class="abertura-estado">entrando</div>
+      </div>
+    </div>
+  </div>
+
   <div class="glow" aria-hidden="true"></div>
 
   <main class="screen">
@@ -411,6 +512,62 @@
     if (r.status === 401) return falhar('E-mail ou senha inválidos.', ['identificador', 'senha']);
     falhar(await r.text(), []);
   });
+
+  const inicioEntrada = performance.now();
+
+  function pintarEntrada(perfil) {
+    const alvo = document.getElementById('abertura-avatar');
+    const foto = perfil.foto || '';
+
+    if (foto.startsWith('data:image/') || foto.startsWith('https://')) {
+      const imagem = new Image();
+      imagem.src = foto;
+      imagem.alt = '';
+      alvo.textContent = '';
+      alvo.appendChild(imagem);
+      return;
+    }
+
+    alvo.textContent = perfil.inicial || '?';
+  }
+
+  function mostrarEntrada(perfil) {
+    const abertura = document.getElementById('abertura');
+
+    pintarEntrada(perfil);
+    document.getElementById('abertura-nome').textContent = perfil.nome || '';
+    abertura.classList.add('on');
+
+    const espera = Math.max(0, 900 - (performance.now() - inicioEntrada));
+
+    setTimeout(() => {
+      abertura.classList.add('saindo');
+      setTimeout(() => location.replace('/home'), 320);
+    }, espera);
+  }
+
+  async function conferirEntrada() {
+    let liberado = false;
+
+    const soltar = setTimeout(() => {
+      liberado = true;
+      document.body.classList.remove('checando');
+    }, 2500);
+
+    try {
+      const resposta = await fetch('/api/profile', { cache: 'no-store' });
+
+      if (!resposta.ok || liberado) return;
+
+      mostrarEntrada(await resposta.json());
+    } catch (falha) {
+    } finally {
+      clearTimeout(soltar);
+      document.body.classList.remove('checando');
+    }
+  }
+
+  conferirEntrada();
 </script>
 </body>
 </html>
