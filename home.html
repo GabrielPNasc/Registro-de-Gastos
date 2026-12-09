@@ -110,6 +110,96 @@
     display: block;
   }
 
+  .abertura {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: grid;
+    place-items: center;
+    background: var(--bg);
+    transition: opacity .28s ease;
+  }
+
+  .abertura.saindo {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .abertura-centro {
+    display: grid;
+    justify-items: center;
+    gap: 20px;
+    padding: 24px;
+    text-align: center;
+  }
+
+  .moldura {
+    position: relative;
+    width: 104px;
+    height: 104px;
+    display: grid;
+    place-items: center;
+  }
+
+  .moldura svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    animation: girar 1.1s linear infinite;
+  }
+
+  .moldura circle {
+    fill: none;
+    stroke: var(--text);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-dasharray: 62 290;
+  }
+
+  .abertura-avatar {
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 26px;
+    font-weight: 600;
+    overflow: hidden;
+  }
+
+  .abertura-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .abertura-nome {
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -.02em;
+  }
+
+  .abertura-estado {
+    margin-top: 6px;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .16em;
+    color: var(--text-3);
+  }
+
+  @keyframes girar {
+    to { transform: rotate(360deg); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .moldura svg { animation: none; }
+    .abertura { transition: none; }
+  }
+
   .month {
     display: flex;
     align-items: center;
@@ -624,8 +714,24 @@
     }
   }
 </style>
+<noscript><style>.abertura { display: none; }</style></noscript>
 </head>
 <body>
+  <div class="abertura" id="abertura" aria-hidden="true">
+    <div class="abertura-centro">
+      <div class="moldura">
+        <svg viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="46" />
+        </svg>
+        <div class="abertura-avatar" id="abertura-avatar"></div>
+      </div>
+      <div>
+        <div class="abertura-nome" id="abertura-nome"></div>
+        <div class="abertura-estado">carregando</div>
+      </div>
+    </div>
+  </div>
+
   <div class="glow" aria-hidden="true"></div>
 
   <main class="app">
@@ -916,6 +1022,7 @@
     desenharResumo(dados);
     desenharDonut(dados);
     desenharLista(dados.itens);
+    dadosCarregados();
   }
 
   const falar = document.getElementById('falar');
@@ -1296,6 +1403,43 @@
     elemento.textContent = perfil.inicial || '?';
   }
 
+  const abertura = document.getElementById('abertura');
+  const aberturaEm = performance.now();
+  let aberturaPerfil = false;
+  let aberturaDados = false;
+  let aberturaPerfilEm = 0;
+  let aberturaFechando = null;
+
+  function preencherAbertura(perfil) {
+    pintarAvatar(document.getElementById('abertura-avatar'), perfil);
+    document.getElementById('abertura-nome').textContent = perfil.nome || '';
+    aberturaPerfil = true;
+    aberturaPerfilEm = performance.now();
+    tentarFecharAbertura();
+  }
+
+  function dadosCarregados() {
+    aberturaDados = true;
+    tentarFecharAbertura();
+  }
+
+  function tentarFecharAbertura() {
+    if (!abertura || !aberturaPerfil || !aberturaDados) return;
+    clearTimeout(aberturaFechando);
+    const desdeInicio = performance.now() - aberturaEm;
+    const desdePerfil = performance.now() - aberturaPerfilEm;
+    const espera = Math.max(0, 500 - desdeInicio, 400 - desdePerfil);
+    aberturaFechando = setTimeout(fecharAbertura, espera);
+  }
+
+  function fecharAbertura() {
+    if (!abertura || abertura.classList.contains('saindo')) return;
+    abertura.classList.add('saindo');
+    setTimeout(() => abertura.remove(), 300);
+  }
+
+  setTimeout(fecharAbertura, 2500);
+
   function carregarPerfil() {
     fetch('/api/profile')
       .then(resposta => {
@@ -1308,6 +1452,7 @@
       .then(dados => {
         if (!dados) return;
         pintarAvatar(document.getElementById('avatar'), dados);
+        preencherAbertura(dados);
         mostrarBoasVindas(dados);
       })
       .catch(() => {});
