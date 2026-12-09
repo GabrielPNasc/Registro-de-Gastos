@@ -96,9 +96,16 @@
     font-size: 13px;
     font-weight: 600;
     text-decoration: none;
+    overflow: hidden;
   }
 
-  /* Cartao de identidade: avatar grande, nome e e-mail. */
+  .avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
   .identidade {
     display: grid;
     justify-items: center;
@@ -121,6 +128,39 @@
     font-size: 27px;
     font-weight: 600;
     margin-bottom: 6px;
+    padding: 0;
+    color: var(--text);
+    font-family: inherit;
+    cursor: pointer;
+    overflow: hidden;
+  }
+
+  .avatar-grande img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .foto-acao {
+    border: 0;
+    background: transparent;
+    color: var(--text-2);
+    font-family: inherit;
+    font-size: 12px;
+    padding: 2px 6px;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .foto-acao:hover { color: var(--text); }
+
+  .foto-aviso {
+    font-size: 11.5px;
+    line-height: 1.4;
+    color: var(--text-3);
+    min-height: 16px;
+    max-width: 260px;
   }
 
   .identidade strong { font-size: 18px; font-weight: 600; letter-spacing: -.02em; }
@@ -141,7 +181,6 @@
     color: var(--text-3);
   }
 
-  /* Linha de opcao: titulo + explicacao + botao a direita. */
   .opcao {
     display: flex;
     align-items: center;
@@ -238,7 +277,6 @@
   .fab:active { transform: scale(.96); }
   .fab svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2; }
 
-  /* Janela de exclusao, no mesmo estilo do resto do app. */
   .sheet {
     position: fixed;
     inset: 0;
@@ -358,9 +396,15 @@
     </header>
 
     <section class="identidade rise" data-d="2">
-      <div class="avatar-grande" id="avatar-grande">—</div>
+      <button class="avatar-grande" id="avatar-grande" type="button" aria-label="Trocar foto de perfil">—</button>
       <strong id="nome">carregando…</strong>
       <span id="email">—</span>
+
+      <button class="foto-acao" id="foto-acao" type="button">trocar foto</button>
+      <button class="foto-acao" id="foto-remover" type="button" hidden>remover foto</button>
+
+      <input id="arquivo" type="file" accept="image/*" hidden />
+      <p class="foto-aviso" id="foto-aviso">JPG ou PNG · quadrada · 180–720 px · até 30 KB</p>
     </section>
 
     <section class="panel rise" data-d="3">
@@ -443,8 +487,6 @@
   </div>
 
 <script>
-  // Tudo nesta pagina depende de saber QUEM esta logado. Se a sessao cair,
-  // a resposta do perfil vem 401 e o caminho e o login, nao a tela vazia.
   let perfil = null;
 
   const sheet = document.getElementById('sheet');
@@ -452,16 +494,34 @@
   const campoSenha = document.getElementById('senha');
   const erro = document.getElementById('erro');
   const confirmar = document.getElementById('confirmar');
+  const arquivo = document.getElementById('arquivo');
+  const avatarGrande = document.getElementById('avatar-grande');
+  const fotoAviso = document.getElementById('foto-aviso');
+
+  function pintarAvatar(elemento, dados) {
+    const foto = dados.foto || '';
+
+    if (foto.startsWith('data:image/') || foto.startsWith('https://')) {
+      const imagem = new Image();
+      imagem.src = foto;
+      imagem.alt = 'Foto de perfil';
+      elemento.textContent = '';
+      elemento.appendChild(imagem);
+      return;
+    }
+
+    elemento.textContent = dados.inicial || '?';
+  }
 
   function pintar(dados) {
     perfil = dados;
 
-    const inicial = dados.inicial || '?';
+    pintarAvatar(document.getElementById('avatar'), dados);
+    pintarAvatar(avatarGrande, dados);
 
-    document.getElementById('avatar').textContent = inicial;
-    document.getElementById('avatar-grande').textContent = inicial;
     document.getElementById('nome').textContent = dados.nome || 'sem nome';
     document.getElementById('email').textContent = dados.email || '—';
+    document.getElementById('foto-remover').hidden = !dados.foto;
   }
 
   fetch('/api/profile')
@@ -478,8 +538,144 @@
       document.getElementById('nome').textContent = 'não deu para carregar';
     });
 
-  // 2FA e edicao ficam visivelmente desligados. O motivo aparece ao clicar,
-  // em vez de um botao que nao faz nada sem explicacao.
+
+  const LADOS = [720, 512, 360, 256, 180];
+  const QUALIDADES = [0.82, 0.7, 0.6];
+  const LIMITE_BYTES = 30 * 1024;
+
+  function bytesDoDataUrl(foto) {
+    const corpo = foto.slice(foto.indexOf(',') + 1);
+    const enchimento = corpo.endsWith('==') ? 2 : corpo.endsWith('=') ? 1 : 0;
+    return Math.floor(corpo.length * 3 / 4) - enchimento;
+  }
+
+  function prepararImagem(arquivoEscolhido) {
+    return new Promise((resolve, reject) => {
+      if (!arquivoEscolhido.type.startsWith('image/')) {
+        reject(new Error('Escolha uma imagem JPG ou PNG.'));
+        return;
+      }
+
+      if (arquivoEscolhido.size > 12 * 1024 * 1024) {
+        reject(new Error('Imagem grande demais. Escolha uma até 12 MB.'));
+        return;
+      }
+
+      const endereco = URL.createObjectURL(arquivoEscolhido);
+      const imagem = new Image();
+
+      imagem.onload = () => {
+        URL.revokeObjectURL(endereco);
+
+        const ladoOrigem = Math.min(imagem.width, imagem.height);
+        const x = (imagem.width - ladoOrigem) / 2;
+        const y = (imagem.height - ladoOrigem) / 2;
+
+        for (const lado of LADOS) {
+          for (const qualidade of QUALIDADES) {
+            const tela = document.createElement('canvas');
+            tela.width = lado;
+            tela.height = lado;
+
+            const contexto = tela.getContext('2d');
+            contexto.fillStyle = '#080808';
+            contexto.fillRect(0, 0, lado, lado);
+            contexto.drawImage(imagem, x, y, ladoOrigem, ladoOrigem, 0, 0, lado, lado);
+
+            const foto = tela.toDataURL('image/jpeg', qualidade);
+
+            if (bytesDoDataUrl(foto) <= LIMITE_BYTES) {
+              resolve({ foto, lado });
+              return;
+            }
+          }
+        }
+
+        reject(new Error('A foto não coube em 30 KB. Tente uma imagem mais simples.'));
+      };
+
+      imagem.onerror = () => {
+        URL.revokeObjectURL(endereco);
+        reject(new Error('Não deu para ler essa imagem. Tente uma JPG.'));
+      };
+
+      imagem.src = endereco;
+    });
+  }
+
+  async function enviarFoto(arquivoEscolhido) {
+    fotoAviso.textContent = 'enviando…';
+
+    try {
+      const { foto, lado } = await prepararImagem(arquivoEscolhido);
+
+      const resposta = await fetch('/api/profile/photo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ foto })
+      });
+
+      if (resposta.status === 401) {
+        location.replace('/');
+        return;
+      }
+
+      if (!resposta.ok) {
+        fotoAviso.textContent = (await resposta.text()) || 'Não deu para salvar a foto.';
+        return;
+      }
+
+      perfil = perfil || { inicial: '?' };
+      perfil.foto = foto;
+      pintarAvatar(avatarGrande, perfil);
+      pintarAvatar(document.getElementById('avatar'), perfil);
+      document.getElementById('foto-remover').hidden = false;
+
+      const kb = Math.round(bytesDoDataUrl(foto) / 1024);
+      fotoAviso.textContent = 'foto atualizada (' + lado + '×' + lado + ', ' + kb + ' KB).';
+    } catch (falha) {
+      fotoAviso.textContent = falha.message || 'Não deu para salvar a foto.';
+    }
+  }
+
+  avatarGrande.addEventListener('click', () => arquivo.click());
+  document.getElementById('foto-acao').addEventListener('click', () => arquivo.click());
+
+  arquivo.addEventListener('change', () => {
+    const escolhido = arquivo.files && arquivo.files[0];
+
+    if (escolhido) enviarFoto(escolhido);
+
+    arquivo.value = '';
+  });
+
+  document.getElementById('foto-remover').addEventListener('click', async () => {
+    fotoAviso.textContent = 'removendo…';
+
+    try {
+      const resposta = await fetch('/api/profile/photo', { method: 'DELETE' });
+
+      if (resposta.status === 401) {
+        location.replace('/');
+        return;
+      }
+
+      if (!resposta.ok) {
+        fotoAviso.textContent = 'Não deu para remover a foto.';
+        return;
+      }
+
+      perfil = perfil || { inicial: '?' };
+      perfil.foto = '';
+      pintarAvatar(avatarGrande, perfil);
+      pintarAvatar(document.getElementById('avatar'), perfil);
+      document.getElementById('foto-remover').hidden = true;
+      fotoAviso.textContent = 'foto removida.';
+    } catch (falha) {
+      fotoAviso.textContent = 'Sem conexão. Tente de novo.';
+    }
+  });
+
   document.getElementById('ativar-2fa').addEventListener('click', () => {
     document.getElementById('aviso-2fa').textContent =
       'A verificação em duas etapas ainda não foi implementada. Quando existir, este botão ativa o código extra no login.';
@@ -504,7 +700,6 @@
   document.getElementById('excluir').addEventListener('click', abrir);
   document.getElementById('cancelar').addEventListener('click', fechar);
 
-  // Toque no fundo escuro fecha, igual a folha de confirmacao da home.
   sheet.addEventListener('click', evento => {
     if (evento.target === sheet) fechar();
   });
@@ -537,12 +732,10 @@
       }
 
       if (!resposta.ok) {
-        // O servidor responde texto curto ("Senha incorreta"); mostra ele.
         erro.textContent = (await resposta.text()) || 'Não deu para excluir.';
         return;
       }
 
-      // Sem conta, o cookie de sessao ja foi apagado: volta para o login.
       location.replace('/');
     } catch (falha) {
       erro.textContent = 'Sem conexão. Tente de novo.';

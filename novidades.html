@@ -97,6 +97,14 @@
     font-weight: 600;
     text-decoration: none;
     cursor: pointer;
+    overflow: hidden;
+  }
+
+  .avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
   }
 
   .titulo {
@@ -280,8 +288,14 @@
       <ul class="tempo">
 
         <li class="novo">
+          <time>9 de dezembro de 2026</time>
+          <strong>Foto de perfil<span class="selo">novo</span></strong>
+          <p>Dá para escolher uma foto no perfil e ela passa a aparecer no topo do app. A imagem é recortada em quadrado, reduzida e fica guardada no seu cadastro. Regras: JPG ou PNG, de 180×180 a 720×720 e até 30 KB.</p>
+        </li>
+
+        <li>
           <time>8 de dezembro de 2026</time>
-          <strong>Novidades e perfil<span class="selo">novo</span></strong>
+          <strong>Novidades e perfil</strong>
           <p>Duas abas novas: <b>novidades</b> reúne tudo que mudou no app, e <b>perfil</b> mostra seu nome, seu e-mail e permite excluir a conta. Quem acabou de se cadastrar vê um cartão de boas-vindas no primeiro acesso.</p>
         </li>
 
@@ -351,7 +365,22 @@
   </nav>
 
 <script>
-  // Mesma chamada da home: so para pintar a inicial no avatar do topo.
+  function pintarAvatar(dados) {
+    const alvo = document.getElementById('avatar');
+    const foto = dados.foto || '';
+
+    if (foto.startsWith('data:image/') || foto.startsWith('https://')) {
+      const imagem = new Image();
+      imagem.src = foto;
+      imagem.alt = '';
+      alvo.textContent = '';
+      alvo.appendChild(imagem);
+      return;
+    }
+
+    alvo.textContent = dados.inicial || '?';
+  }
+
   fetch('/api/profile')
     .then(resposta => {
       if (resposta.status === 401) {
@@ -361,7 +390,7 @@
       return resposta.ok ? resposta.json() : null;
     })
     .then(perfil => {
-      if (perfil) document.getElementById('avatar').textContent = perfil.inicial || '?';
+      if (perfil) pintarAvatar(perfil);
     })
     .catch(() => {});
 </script>

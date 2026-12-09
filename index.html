@@ -12,11 +12,6 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="cifra" />
 <style>
-  /* ============================================================
-     IDENTIDADE VISUAL — "registro"
-     Base monocromática: preto, cinzas e branco.
-     Cores só para dados/gráficos (tokens no fim).
-     ============================================================ */
   :root {
     --bg:          #080808;
     --surface:     #0E0E0E;
@@ -31,7 +26,6 @@
     --radius:      18px;
     --radius-sm:   12px;
 
-    /* Paleta exclusiva de gráficos (separação de categorias) */
     --chart-fixed:    #F2F2F2;
     --chart-variable: #8C8C8C;
     --chart-impulse:  #FF6B4A;
@@ -53,7 +47,6 @@
     overflow-x: hidden;
   }
 
-  /* brilho de fundo, bem discreto */
   .glow {
     position: fixed;
     inset: -40% -20% auto -20%;
@@ -100,7 +93,6 @@
     to   { opacity: 1; transform: translateY(0)    scale(1);    filter: blur(0); }
   }
 
-  /* ---------- marca ---------- */
   .brand { display: flex; flex-direction: column; gap: 10px; margin-bottom: 28px; }
 
   .mark {
@@ -130,7 +122,6 @@
 
   .tagline { font-size: 13.5px; color: var(--text-2); letter-spacing: -.01em; }
 
-  /* ---------- formulário ---------- */
   form { display: flex; flex-direction: column; gap: 14px; }
 
   .field { display: flex; flex-direction: column; gap: 7px; }
@@ -152,7 +143,7 @@
     border: 1px solid var(--line);
     border-radius: var(--radius-sm);
     color: var(--text);
-    font-size: 16px; /* 16px evita zoom no iOS */
+    font-size: 16px;
     font-family: inherit;
     outline: none;
     transition: border-color .2s ease, background .2s ease, box-shadow .2s ease;
@@ -276,7 +267,6 @@
   .foot a { color: var(--text); font-weight: 500; }
   .foot a:hover { text-decoration: underline; text-underline-offset: 3px; }
 
-  /* ---------- entrada escalonada ---------- */
   .rise { animation: rise .7s var(--ease) both; }
   .rise[data-d="1"] { animation-delay: .15s; }
   .rise[data-d="2"] { animation-delay: .22s; }
@@ -290,7 +280,6 @@
     to   { opacity: 1; transform: translateY(0); }
   }
 
-  /* ---------- desktop ---------- */
   @media (min-width: 720px) {
     .card { max-width: 420px; padding: 40px 32px 34px; }
     .wordmark { font-size: 28px; }
@@ -359,7 +348,7 @@
 
         <button class="btn rise" data-d="4" type="submit">Entrar</button>
 
-        <p class="status" id="status"></p> <!-- modifica: mostra a resposta da API -->
+        <p class="status" id="status"></p>
       </form>
 
       <div class="divider rise" data-d="5">ou</div>

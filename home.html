@@ -100,6 +100,14 @@
     font-weight: 600;
     cursor: pointer;
     text-decoration: none;
+    overflow: hidden;
+  }
+
+  .avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
   }
 
   .month {
@@ -547,7 +555,6 @@
     font-weight: 600;
   }
 
-  /* --- cartao de boas-vindas (primeiro acesso depois do cadastro) --- */
 
   .boas {
     display: grid;
@@ -567,6 +574,14 @@
     font-size: 24px;
     font-weight: 600;
     margin-bottom: 6px;
+    overflow: hidden;
+  }
+
+  .boas-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
   }
 
   .boas strong {
@@ -735,8 +750,6 @@
     </form>
   </div>
 
-  <!-- Cartao de boas-vindas: aparece UMA vez, no primeiro acesso depois do
-       cadastro (o cookie "novo" e gravado pelo cadastro e apagado aqui). -->
   <div class="sheet" id="boas-vindas" role="dialog" aria-modal="true" aria-label="Boas-vindas">
     <div class="card">
       <div class="boas">
@@ -857,9 +870,6 @@
   const mesLista = document.getElementById('mes-lista');
   const botaoProximo = document.getElementById('mes-proximo');
 
-  // O mês que abre a tela é o do relógio do aparelho, no dia 1º à meia-noite
-  // (zerar a hora é o que permite comparar meses com > e >=). A partir dele
-  // é que o resto (saldo, gráfico, lista) é buscado no banco.
   const hoje = new Date();
   let mesAtual = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
 
@@ -877,14 +887,9 @@
     anoRotulo.textContent = mesAtual.getFullYear();
     mesLista.textContent = NOMES_MES[mesAtual.getMonth()] + ' ' + mesAtual.getFullYear();
 
-    // Não existe lançamento no futuro: no mês corrente a seta da direita
-    // fica desligada, para não abrir um mês vazio sem querer.
     botaoProximo.disabled = mesAtual >= mesCorrente();
   }
 
-  // Soma (ou subtrai) meses. setMonth aceita estouro: em janeiro, -1 vira
-  // dezembro do ano anterior; em dezembro, +1 vira janeiro do ano seguinte.
-  // Passo positivo é barrado se o destino cair no futuro.
   function mudarMes(passo) {
     const destino = new Date(mesAtual.getFullYear(), mesAtual.getMonth() + passo, 1);
 
@@ -896,9 +901,6 @@
   }
 
   async function carregar() {
-    // Guarda o mês do pedido: se a pessoa tocar na seta de novo antes da
-    // resposta chegar, a resposta velha é descartada em vez de pintar a tela
-    // com o mês errado.
     const pedido = chaveMes();
     const resposta = await fetch('/api/transactions?mes=' + pedido);
 
@@ -965,8 +967,6 @@
     if (!aviso && !iOS) campoDesc.focus();
   }
 
-  // Para o vigia de silencio sem derrubar o audio: usado quando o gravador
-  // vai parar, para o ultimo pedaco ainda chegar antes de fechar o contexto.
   function pararVigia() {
     if (ouvinte) {
       clearInterval(ouvinte);
@@ -974,8 +974,6 @@
     }
   }
 
-  // Fecha o AudioContext e o fluxo processado. Fica separado do pararVigia
-  // porque fechar o contexto corta o som que o gravador ainda esta lendo.
   function fecharAudio() {
     pararVigia();
 
@@ -1026,18 +1024,12 @@
 
       if (volume > maiorVolume) maiorVolume = volume;
 
-      // O teto vem antes do teste de fala. Antes ele ficava depois do
-      // "return" de quem esta falando, e por isso nunca disparava com som
-      // continuo: a gravacao so terminava quando a pessoa parava.
       if (agora - comeco > 45000) {
         encerrarGravacao(false);
         return;
       }
 
       if (calibrando < 6) {
-        // Ruido de fundo pelo MENOR volume, nao pela media: se a pessoa
-        // comeca a falar durante a calibragem, a media subiria e o limite
-        // ficaria alto demais para a voz dela.
         menorRuido = Math.min(menorRuido, volume);
         calibrando++;
         limiteRuido = Math.min(0.04, Math.max(0.01, menorRuido * 3));
@@ -1056,8 +1048,6 @@
         return;
       }
 
-      // Sem fala confirmada, mas com pico acima do ruido: pode ser voz
-      // baixa. Manda mesmo assim em vez de descartar o que foi gravado.
       if (!falouAlgo && agora - comeco > 8000) {
         encerrarGravacao(maiorVolume > 0.012);
       }
@@ -1123,9 +1113,6 @@
   async function comecarGravacao() {
     const Contexto = window.AudioContext || window.webkitAudioContext;
 
-    // O AudioContext nasce no toque, antes do await: no iOS ele comeca
-    // suspenso e so sai disso dentro de um gesto do usuario. Criado depois
-    // do getUserMedia, podia ficar mudo e a gravacao sairia em silencio.
     const contexto = Contexto ? new Contexto() : null;
 
     if (contexto) {
@@ -1148,12 +1135,6 @@
       return;
     }
 
-    // O que vai para o gravador e o som limpo, nao o cru do microfone:
-    //   passa-alto corta ronco (ventilador, mao no aparelho, vento);
-    //   ganho sobe a fala baixa;
-    //   compressor segura o pico para o ganho nao estourar.
-    // O chiado fino do ambiente continua por conta do noiseSuppression que
-    // foi pedido acima. Se o navegador nao tiver Web Audio, grava o cru.
     let fluxoGravacao = fluxoAudio;
     let fonteAnalise = null;
 
@@ -1199,8 +1180,6 @@
     try {
       gravador = new MediaRecorder(fluxoGravacao, opcoes);
     } catch (erro) {
-      // Safari antigo pode recusar gravar um fluxo que passou pelo Web Audio.
-      // Nesse caso grava o microfone cru: pior audio, mas nao fica sem nada.
       fluxoGravacao = fluxoAudio;
 
       try {
@@ -1229,7 +1208,6 @@
 
       const audio = new Blob(partesAudio, { type: tipo });
 
-      // Menos de ~1 KB e toque sem fala: nao gasta uma chamada ao Groq.
       if (audio.size < 1000) {
         falar.classList.remove('ouvindo');
         escuta.classList.remove('on');
@@ -1240,8 +1218,6 @@
       enviarAudio(audio);
     };
 
-    // Pedacos de 1 s: se o app for para segundo plano ou o stop falhar,
-    // o que ja foi gravado nao se perde.
     gravador.start(1000);
     vigiarSilencio(contexto, fonteAnalise);
 
@@ -1252,8 +1228,6 @@
 
   falar.addEventListener('click', () => {
     if (gravador && gravador.state === 'recording') {
-      // Toque para parar: manda o que foi gravado mesmo sem fala detectada.
-      // Era aqui que o audio se perdia quando o detector nao confirmava voz.
       encerrarGravacao(true);
       return;
     }
@@ -1291,9 +1265,6 @@
 
       fechar();
 
-      // O lançamento entra sempre no mês corrente (o servidor carimba). Se a
-      // tela estiver num mês antigo, volta para o atual para o item novo
-      // aparecer; senão a pessoa acharia que o registro sumiu.
       const agora = new Date();
       const jaNoMesCerto = agora.getFullYear() === mesAtual.getFullYear()
         && agora.getMonth() === mesAtual.getMonth();
@@ -1309,10 +1280,22 @@
     }
   });
 
-  // --- avatar e cartao de boas-vindas ---
 
-  // A sessao e httponly, entao o JavaScript nao sabe nome nem e-mail sozinho:
-  // pergunta ao servidor. 401 aqui significa sessao caida.
+  function pintarAvatar(elemento, perfil) {
+    const foto = perfil.foto || '';
+
+    if (foto.startsWith('data:image/') || foto.startsWith('https://')) {
+      const imagem = new Image();
+      imagem.src = foto;
+      imagem.alt = '';
+      elemento.textContent = '';
+      elemento.appendChild(imagem);
+      return;
+    }
+
+    elemento.textContent = perfil.inicial || '?';
+  }
+
   function carregarPerfil() {
     fetch('/api/profile')
       .then(resposta => {
@@ -1324,7 +1307,7 @@
       })
       .then(dados => {
         if (!dados) return;
-        document.getElementById('avatar').textContent = dados.inicial || '?';
+        pintarAvatar(document.getElementById('avatar'), dados);
         mostrarBoasVindas(dados);
       })
       .catch(() => {});
@@ -1334,15 +1317,12 @@
     return document.cookie.split('; ').some(item => item.startsWith(nome + '='));
   }
 
-  // O cadastro grava o cookie "novo" por um dia. Ele so existe ate esta
-  // funcao rodar: apagamos ANTES de abrir para que um recarregamento ja nao
-  // mostre o cartao de novo. Quem quiser rever o perfil tem a aba /perfil.
   function mostrarBoasVindas(perfil) {
     if (!temCookie('novo')) return;
 
     document.cookie = 'novo=; Max-Age=0; path=/';
 
-    document.getElementById('boas-avatar').textContent = perfil.inicial || '?';
+    pintarAvatar(document.getElementById('boas-avatar'), perfil);
     document.getElementById('boas-nome').textContent = perfil.nome || 'bem-vindo';
     document.getElementById('boas-email').textContent = perfil.email || '—';
     document.getElementById('boas-vindas').classList.add('open');
