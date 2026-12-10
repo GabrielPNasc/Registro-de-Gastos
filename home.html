@@ -777,7 +777,7 @@
 
     <section class="panel rise" data-d="5">
       <header class="panel-head">
-        <h2>gastos por tipo</h2>
+        <h2>gastos por categoria</h2>
         <span class="total" id="total-saidas">—</span>
       </header>
 
@@ -795,7 +795,7 @@
 
     <section class="panel rise" data-d="6">
       <header class="panel-head">
-        <h2>últimos lançamentos</h2>
+        <h2>extrato</h2>
         <span class="total" id="mes-lista">—</span>
       </header>
       <ul class="list" id="lancamentos"></ul>
@@ -937,7 +937,6 @@
     return Number(limpo.replace(/\./g, ''));
   }
 
-  const CORES = { fixed: '#F2F2F2', variable: '#8C8C8C', impulse: '#FF6B4A' };
   const NOMES = { fixed: 'fixo', variable: 'variável', impulse: 'à toa' };
 
   const escapar = texto => String(texto).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -966,8 +965,10 @@
     totalDonut.textContent = brl(dados.saidas);
     totalDonut.classList.toggle('red', dados.saidas > 0);
 
-    document.getElementById('delta').textContent = quantidade === 1 ? '1 lançamento' : quantidade + ' lançamentos';
+    document.getElementById('delta').textContent = quantidade === 1 ? '1 no extrato' : quantidade + ' no extrato';
   }
+
+  const CORES_FATIA = ['#FF6B4A', '#F2F2F2', '#5A9BFF', '#8C8C8C', '#B07CFF', '#3FD1A3', '#FFC24B'];
 
   function desenharDonut(dados) {
     const svg = document.getElementById('donut');
@@ -983,15 +984,28 @@
       return;
     }
 
+    const grupos = new Map();
+
+    dados.itens.forEach(item => {
+      if (item.tipo !== 'expense') return;
+
+      const rotulo = (item.descricao || '').trim().toLowerCase() || 'variável';
+      grupos.set(rotulo, (grupos.get(rotulo) || 0) + item.valor);
+    });
+
+    let fatias = [...grupos.entries()].sort((a, b) => b[1] - a[1]);
+
+    if (fatias.length > 6) {
+      const resto = fatias.slice(5).reduce((soma, [, valor]) => soma + valor, 0);
+      fatias = fatias.slice(0, 5).concat([['outros', resto]]);
+    }
+
     const raio = 54;
     const volta = 2 * Math.PI * raio;
     let acumulado = 0;
 
-    ['fixed', 'variable', 'impulse'].forEach(tipo => {
-      const valor = dados.naturezas[tipo] || 0;
-
-      if (!valor) return;
-
+    fatias.forEach(([rotulo, valor], indice) => {
+      const cor = CORES_FATIA[indice % CORES_FATIA.length];
       const fatia = (valor / total) * volta;
 
       const circulo = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
@@ -999,7 +1013,7 @@
       circulo.setAttribute('cy', 70);
       circulo.setAttribute('r', raio);
       circulo.setAttribute('fill', 'none');
-      circulo.setAttribute('stroke', CORES[tipo]);
+      circulo.setAttribute('stroke', cor);
       circulo.setAttribute('stroke-width', 13);
       circulo.setAttribute('stroke-dasharray', `${fatia} ${volta - fatia}`);
       circulo.setAttribute('stroke-dashoffset', -acumulado);
@@ -1010,8 +1024,8 @@
 
       const item = document.createElement('li');
       item.innerHTML = `
-        <i style="--dot:${CORES[tipo]}"></i>
-        <span>${NOMES[tipo]}</span>
+        <i style="--dot:${cor}"></i>
+        <span>${escapar(rotulo)}</span>
         <b>${Math.round((valor / total) * 100)}%</b>
       `;
       legenda.appendChild(item);
@@ -1022,7 +1036,7 @@
     lista.innerHTML = '';
 
     if (!itens.length) {
-      lista.innerHTML = '<li><span class="desc"><strong>nenhum lançamento</strong></span></li>';
+      lista.innerHTML = '<li><span class="desc"><strong>extrato vazio</strong></span></li>';
       return;
     }
 
@@ -1090,13 +1104,30 @@
       desenharDonut(guardado);
       desenharLista(guardado.itens);
       dadosProntos();
+    }
+
+    let resposta;
+
+    try {
+      resposta = await fetch('/api/transactions?mes=' + pedido);
+    } catch (falha) {
+      if (!guardado) dadosProntos();
       return;
     }
 
-    const resposta = await fetch('/api/transactions?mes=' + pedido);
-
     if (resposta.status === 401) {
       location.replace('/');
+      return;
+    }
+
+    if (!resposta.ok) {
+      if (!guardado) {
+        const vazio = { itens: [], entradas: 0, saidas: 0, naturezas: {} };
+        desenharResumo(vazio);
+        desenharDonut(vazio);
+        desenharLista(vazio.itens);
+        dadosProntos();
+      }
       return;
     }
 
