@@ -398,35 +398,12 @@
     <section class="identidade rise" data-d="2">
       <button class="avatar-grande" id="avatar-grande" type="button" aria-label="Trocar foto de perfil">—</button>
       <strong id="nome">carregando…</strong>
-      <span id="email">—</span>
 
       <button class="foto-acao" id="foto-acao" type="button">trocar foto</button>
       <button class="foto-acao" id="foto-remover" type="button" hidden>remover foto</button>
 
       <input id="arquivo" type="file" accept="image/*" hidden />
       <p class="foto-aviso" id="foto-aviso">JPG ou PNG · quadrada · 180–720 px · até 30 KB</p>
-    </section>
-
-    <section class="panel rise" data-d="3">
-      <div class="panel-head">segurança</div>
-
-      <div class="opcao">
-        <div class="opcao-texto">
-          <strong>Verificação em duas etapas</strong>
-          <small>Um código extra no login, além da senha.</small>
-        </div>
-        <button class="botao" id="ativar-2fa" type="button">ativar 2FA</button>
-      </div>
-
-      <div class="opcao">
-        <div class="opcao-texto">
-          <strong>Editar dados</strong>
-          <small>Nome, e-mail e senha.</small>
-        </div>
-        <button class="botao" id="editar" type="button">editar</button>
-      </div>
-
-      <p class="aviso" id="aviso-2fa">O 2FA ainda não está disponível. Sem ele, a edição de dados fica bloqueada.</p>
     </section>
 
     <section class="panel rise" data-d="3">
@@ -551,7 +528,6 @@
     pintarAvatar(avatarGrande, dados);
 
     document.getElementById('nome').textContent = dados.nome || 'sem nome';
-    document.getElementById('email').textContent = dados.email || '—';
     document.getElementById('foto-remover').hidden = !dados.foto;
   }
 
@@ -717,16 +693,6 @@
     } catch (falha) {
       fotoAviso.textContent = 'Sem conexão. Tente de novo.';
     }
-  });
-
-  document.getElementById('ativar-2fa').addEventListener('click', () => {
-    document.getElementById('aviso-2fa').textContent =
-      'A verificação em duas etapas ainda não foi implementada. Quando existir, este botão ativa o código extra no login.';
-  });
-
-  document.getElementById('editar').addEventListener('click', () => {
-    document.getElementById('aviso-2fa').textContent =
-      'Editar dados exige 2FA. Sem o 2FA, a edição continua bloqueada.';
   });
 
   function abrir() {

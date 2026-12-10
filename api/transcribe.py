@@ -1,7 +1,6 @@
 
 import json
 import os
-import re
 import string
 import unicodedata
 import urllib.error
@@ -61,31 +60,98 @@ def _palavras(texto):
         yield _sem_acento(parte.strip(string.punctuation))
 
 
-def valor_do_texto(texto):
-    achado = re.search(r"\d+(?:[.,]\d{1,2})?", texto or "")
+def _numero_escrito(trecho):
+    limpo = trecho.strip().rstrip(".,")
 
-    if achado:
-        return float(achado.group(0).replace(",", "."))
+    if not limpo:
+        return 0.0
 
-    total = 0
-    atual = 0
-    achou = False
+    if "," in limpo:
+        inteiro, _, decimal = limpo.rpartition(",")
+        inteiro = inteiro.replace(".", "")
 
-    for palavra in _palavras(texto):
-        numero = NUMEROS.get(palavra)
+        if len(decimal) == 3:
+            return float((inteiro or "0") + decimal)
+
+        return float((inteiro or "0") + "." + (decimal or "0"))
+
+    if "." in limpo:
+        inteiro, _, decimal = limpo.rpartition(".")
+
+        if decimal and len(decimal) <= 2:
+            return float((inteiro.replace(".", "") or "0") + "." + decimal)
+
+    return float(limpo.replace(".", "") or 0)
+
+
+def _numero_da_palavra(palavra):
+    if palavra in NUMEROS:
+        return float(NUMEROS[palavra])
+
+    if palavra and palavra[0].isdigit():
+        return _numero_escrito(palavra)
+
+    return None
+
+
+def _blocos_do_texto(texto):
+    palavras = list(_palavras(texto))
+    blocos = []
+    atual = None
+    ultimo = 0.0
+
+    for indice, palavra in enumerate(palavras):
+        numero = _numero_da_palavra(palavra)
 
         if numero is None:
+            if palavra != "e" or atual is None:
+                continue
+
+            proximo = None
+
+            if indice + 1 < len(palavras):
+                proximo = _numero_da_palavra(palavras[indice + 1])
+
+            if proximo is None:
+                continue
+
+            if 20 <= ultimo <= 90 and ultimo % 10 == 0 and 1 <= proximo <= 9:
+                continue
+
+            blocos.append(atual)
+            atual = None
+            ultimo = 0.0
             continue
 
-        achou = True
-
-        if numero == 1000:
-            total += (atual or 1) * 1000
-            atual = 0
+        if palavra == "mil":
+            atual = (atual or 1.0) * 1000
         else:
-            atual += numero
+            atual = (atual or 0.0) + numero
 
-    return float(total + atual) if achou else 0.0
+        ultimo = numero
+
+    if atual is not None:
+        blocos.append(atual)
+
+    return blocos
+
+
+def valor_do_texto(texto):
+    blocos = _blocos_do_texto(texto)
+
+    if not blocos:
+        return 0.0
+
+    if len(blocos) == 1:
+        return float(blocos[0])
+
+    inteiro = sum(blocos[:-1])
+    centavos = blocos[-1]
+
+    if 10 <= centavos <= 99 and blocos[-2] < 1000:
+        return round(float(inteiro) + centavos / 100, 2)
+
+    return float(inteiro + centavos)
 
 
 def descricao_do_texto(texto):

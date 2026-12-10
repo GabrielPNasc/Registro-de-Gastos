@@ -910,6 +910,33 @@
     return 'R$ ' + (n < 0 ? '-' : '') + numero;
   };
 
+  const formatarValor = n => n.toLocaleString('pt-BR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+
+  function lerValor(texto) {
+    const limpo = (texto || '').trim().replace(/\s/g, '');
+
+    if (!limpo) return 0;
+
+    const virgula = limpo.lastIndexOf(',');
+
+    if (virgula >= 0) {
+      const inteiro = limpo.slice(0, virgula).replace(/\./g, '');
+      const decimal = limpo.slice(virgula + 1).replace(/\./g, '');
+      return Number((inteiro || '0') + '.' + (decimal || '0'));
+    }
+
+    const ponto = limpo.lastIndexOf('.');
+
+    if (ponto >= 0 && limpo.length - ponto - 1 <= 2) {
+      return Number(limpo.slice(0, ponto).replace(/\./g, '') + '.' + limpo.slice(ponto + 1));
+    }
+
+    return Number(limpo.replace(/\./g, ''));
+  }
+
   const CORES = { fixed: '#F2F2F2', variable: '#8C8C8C', impulse: '#FF6B4A' };
   const NOMES = { fixed: 'fixo', variable: 'variável', impulse: 'à toa' };
 
@@ -1127,7 +1154,7 @@
 
     ouvido.textContent = aviso || (dados.texto ? `“${dados.texto}”` : 'Digite os dados do lançamento.');
     campoDesc.value = descricao;
-    campoValor.value = dados.valor > 0 ? dados.valor.toFixed(2).replace('.', ',') : '';
+    campoValor.value = dados.valor > 0 ? formatarValor(dados.valor) : '';
     tipoDetectado = dados.tipo || '';
     marcarTipo(dados.natureza || 'variable');
     sheet.classList.add('open');
@@ -1412,7 +1439,7 @@
     evento.preventDefault();
 
     try {
-      const bruto = Number(campoValor.value.replace(',', '.'));
+      const bruto = lerValor(campoValor.value);
 
       const resposta = await fetch('/api/transactions', {
         method: 'POST',
