@@ -112,6 +112,58 @@
     display: block;
   }
 
+  .top-acoes {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .olho {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: transparent;
+    border: 1px solid var(--line-strong);
+    color: var(--text-2);
+    cursor: pointer;
+    padding: 0;
+  }
+
+  .olho svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .olho .risco { display: none; }
+
+  .olho[aria-pressed="true"] .risco { display: block; }
+
+  body.escondido #saldo,
+  body.escondido #entradas,
+  body.escondido #saidas,
+  body.escondido #total-saidas,
+  body.escondido #donut-total,
+  body.escondido .val {
+    font-size: 15px;
+    letter-spacing: 2px;
+    color: var(--text-3) !important;
+    font-weight: 500;
+  }
+
+  body.escondido #legenda li b {
+    font-size: 13px;
+    letter-spacing: 2px;
+    color: var(--text-3) !important;
+    font-weight: 500;
+  }
+
   .month {
     display: flex;
     align-items: center;
@@ -176,12 +228,6 @@
   }
 
   .balance .value.red { color: var(--negative); }
-
-  .delta {
-    font-size: 12.5px;
-    color: var(--chart-income);
-  }
-  .delta.neg { color: var(--chart-impulse); }
 
   .split {
     display: grid;
@@ -742,7 +788,16 @@
 
     <header class="top rise" data-d="1">
       <div class="brand">cifra<span>.</span></div>
-      <a class="avatar" id="avatar" href="/perfil" aria-label="Perfil">—</a>
+      <div class="top-acoes">
+        <button class="olho" id="olho" type="button" aria-pressed="true" aria-label="Mostrar valores">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/>
+            <circle cx="12" cy="12" r="2.6"/>
+            <path class="risco" d="M4 4l16 16"/>
+          </svg>
+        </button>
+        <a class="avatar" id="avatar" href="/perfil" aria-label="Perfil">-</a>
+      </div>
     </header>
 
     <div class="month rise" data-d="2">
@@ -761,7 +816,6 @@
     <section class="balance rise" data-d="3">
       <span class="eyebrow">saldo do mês</span>
       <strong class="value" id="saldo">—</strong>
-      <span class="delta" id="delta">—</span>
     </section>
 
     <section class="split rise" data-d="4">
@@ -777,7 +831,7 @@
 
     <section class="panel rise" data-d="5">
       <header class="panel-head">
-        <h2>gastos por categoria</h2>
+        <h2>gastos por tipo</h2>
         <span class="total" id="total-saidas">—</span>
       </header>
 
@@ -937,38 +991,67 @@
     return Number(limpo.replace(/\./g, ''));
   }
 
+  const CORES = { fixed: '#F2F2F2', variable: '#8C8C8C', impulse: '#FF6B4A' };
   const NOMES = { fixed: 'fixo', variable: 'variável', impulse: 'à toa' };
 
   const escapar = texto => String(texto).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   const lista = document.getElementById('lancamentos');
 
+  let valoresEscondidos = true;
+  let ultimoOlho = 0;
+  let ultimoDados = null;
+
+  const mascarar = texto => valoresEscondidos ? '•••' : texto;
+
+  function pintarOlho() {
+    const botao = document.getElementById('olho');
+    botao.setAttribute('aria-pressed', String(valoresEscondidos));
+    botao.setAttribute('aria-label', valoresEscondidos ? 'Mostrar valores' : 'Esconder valores');
+    document.body.classList.toggle('escondido', valoresEscondidos);
+  }
+
+  function redesenhar() {
+    if (!ultimoDados) return;
+    desenharResumo(ultimoDados);
+    desenharDonut(ultimoDados);
+    desenharLista(ultimoDados.itens);
+  }
+
+  document.getElementById('olho').addEventListener('click', () => {
+    const agora = Date.now();
+
+    if (agora - ultimoOlho < 2000) return;
+
+    ultimoOlho = agora;
+    valoresEscondidos = !valoresEscondidos;
+    pintarOlho();
+    redesenhar();
+  });
+
+  pintarOlho();
+
   function desenharResumo(dados) {
-    const quantidade = dados.itens.length;
     const saldo = dados.entradas - dados.saidas;
 
     const campoSaldo = document.getElementById('saldo');
-    campoSaldo.textContent = brl(saldo);
+    campoSaldo.textContent = mascarar(brl(saldo));
     campoSaldo.classList.toggle('red', saldo < 0);
 
-    document.getElementById('entradas').textContent = brl(dados.entradas);
+    document.getElementById('entradas').textContent = mascarar(brl(dados.entradas));
 
     const campoSaidas = document.getElementById('saidas');
-    campoSaidas.textContent = brl(dados.saidas);
+    campoSaidas.textContent = mascarar(brl(dados.saidas));
     campoSaidas.classList.toggle('red', dados.saidas > 0);
 
     const totalSaidas = document.getElementById('total-saidas');
-    totalSaidas.textContent = brl(dados.saidas);
+    totalSaidas.textContent = mascarar(brl(dados.saidas));
     totalSaidas.classList.toggle('red', dados.saidas > 0);
 
     const totalDonut = document.getElementById('donut-total');
-    totalDonut.textContent = brl(dados.saidas);
+    totalDonut.textContent = mascarar(brl(dados.saidas));
     totalDonut.classList.toggle('red', dados.saidas > 0);
-
-    document.getElementById('delta').textContent = quantidade === 1 ? '1 no extrato' : quantidade + ' no extrato';
   }
-
-  const CORES_FATIA = ['#FF6B4A', '#F2F2F2', '#5A9BFF', '#8C8C8C', '#B07CFF', '#3FD1A3', '#FFC24B'];
 
   function desenharDonut(dados) {
     const svg = document.getElementById('donut');
@@ -984,28 +1067,15 @@
       return;
     }
 
-    const grupos = new Map();
-
-    dados.itens.forEach(item => {
-      if (item.tipo !== 'expense') return;
-
-      const rotulo = (item.descricao || '').trim().toLowerCase() || 'variável';
-      grupos.set(rotulo, (grupos.get(rotulo) || 0) + item.valor);
-    });
-
-    let fatias = [...grupos.entries()].sort((a, b) => b[1] - a[1]);
-
-    if (fatias.length > 6) {
-      const resto = fatias.slice(5).reduce((soma, [, valor]) => soma + valor, 0);
-      fatias = fatias.slice(0, 5).concat([['outros', resto]]);
-    }
-
     const raio = 54;
     const volta = 2 * Math.PI * raio;
     let acumulado = 0;
 
-    fatias.forEach(([rotulo, valor], indice) => {
-      const cor = CORES_FATIA[indice % CORES_FATIA.length];
+    ['fixed', 'variable', 'impulse'].forEach(tipo => {
+      const valor = (dados.naturezas || {})[tipo] || 0;
+
+      if (!valor) return;
+
       const fatia = (valor / total) * volta;
 
       const circulo = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
@@ -1013,7 +1083,7 @@
       circulo.setAttribute('cy', 70);
       circulo.setAttribute('r', raio);
       circulo.setAttribute('fill', 'none');
-      circulo.setAttribute('stroke', cor);
+      circulo.setAttribute('stroke', CORES[tipo]);
       circulo.setAttribute('stroke-width', 13);
       circulo.setAttribute('stroke-dasharray', `${fatia} ${volta - fatia}`);
       circulo.setAttribute('stroke-dashoffset', -acumulado);
@@ -1024,9 +1094,9 @@
 
       const item = document.createElement('li');
       item.innerHTML = `
-        <i style="--dot:${cor}"></i>
-        <span>${escapar(rotulo)}</span>
-        <b>${Math.round((valor / total) * 100)}%</b>
+        <i style="--dot:${CORES[tipo]}"></i>
+        <span>${NOMES[tipo]}</span>
+        <b>${mascarar(Math.round((valor / total) * 100) + '%')}</b>
       `;
       legenda.appendChild(item);
     });
@@ -1050,7 +1120,7 @@
           <strong>${escapar(item.descricao)}</strong>
           <span>${NOMES[item.natureza] || item.natureza}</span>
         </span>
-        <span class="val ${entrada ? 'in' : 'out'}">${brl(entrada ? item.valor : -item.valor)}</span>
+        <span class="val ${entrada ? 'in' : 'out'}">${mascarar(brl(entrada ? item.valor : -item.valor))}</span>
       `;
       lista.appendChild(li);
     });
@@ -1100,6 +1170,7 @@
     const guardado = memoria.ler(chave);
 
     if (guardado && guardado.itens) {
+      ultimoDados = guardado;
       desenharResumo(guardado);
       desenharDonut(guardado);
       desenharLista(guardado.itens);
@@ -1123,6 +1194,7 @@
     if (!resposta.ok) {
       if (!guardado) {
         const vazio = { itens: [], entradas: 0, saidas: 0, naturezas: {} };
+        ultimoDados = vazio;
         desenharResumo(vazio);
         desenharDonut(vazio);
         desenharLista(vazio.itens);
@@ -1137,6 +1209,7 @@
 
     memoria.gravar(chave, dados);
 
+    ultimoDados = dados;
     desenharResumo(dados);
     desenharDonut(dados);
     desenharLista(dados.itens);
